@@ -74,23 +74,19 @@ class TestTranslationValidator < Minitest::Test
   end
 
   def test_plural_missing_a_form_its_locale_uses
+    source_copy = { "one" => "1 page", "other" => "%{count} pages" }
+    value = { "one" => "1 strona", "few" => "", "other" => "%{count} stron" }
+
     issues = Escriba::TranslationValidator.call(
-      value: { "one" => "1 strona", "few" => "", "other" => "%{count} stron" },
-      source_copy: { "one" => "1 page", "other" => "%{count} pages" },
-      plural: true, plural_forms: %i[one few many other]
+      value: value, source_copy: source_copy, plural: true, plural_forms: %i[one few many other]
     )
 
     assert_equal [:missing_plural_form], issues.map(&:code)
     assert_includes issues.first.message, "few, many"
-  end
 
-  def test_plural_with_every_form_its_locale_uses
-    assert_empty codes(
-      value: { "one" => "1 strona", "few" => "%{count} strony", "many" => "%{count} stron",
-               "other" => "%{count} strony" },
-      source_copy: { "one" => "1 page", "other" => "%{count} pages" },
-      plural: true, plural_forms: %i[one few many other]
-    )
+    value = value.merge("few" => "%{count} strony", "many" => "%{count} stron")
+
+    assert_empty codes(value: value, source_copy: source_copy, plural: true, plural_forms: %i[one few many other])
   end
 
   def test_plural_one_form_may_omit_count_without_missing_interpolation
