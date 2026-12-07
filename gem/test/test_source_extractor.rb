@@ -164,7 +164,7 @@ class TestSourceExtractor < Minitest::Test
     end
   end
 
-  def test_extracts_non_ascii_copy_whatever_the_default_external_encoding
+  def test_extracts_non_ascii_copy
     strings, = extract(%(<p><%= E18n.t("Désolé") %></p>), file: "views/sorry.html.erb")
 
     assert_equal ["Désolé"], strings.map(&:source_copy)
