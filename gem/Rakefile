@@ -24,8 +24,10 @@ DUMMY_ROOT = File.expand_path("../dummy", __dir__)
 desc "Run the dummy app's suite"
 task :test_dummy do
   Dir.chdir(DUMMY_ROOT) do
-    # Bundler must resolve against the dummy app's own Gemfile.
-    env = { "BUNDLE_GEMFILE" => File.join(DUMMY_ROOT, "Gemfile") }
+    # Bundler must resolve against the dummy app's own Gemfile and lockfile:
+    # Bundler 4 exports BUNDLE_LOCKFILE too, and an inherited one would make the
+    # dummy's bundle resolve into (and rewrite) gem/Gemfile.lock.
+    env = { "BUNDLE_GEMFILE" => File.join(DUMMY_ROOT, "Gemfile"), "BUNDLE_LOCKFILE" => File.join(DUMMY_ROOT, "Gemfile.lock") }
     system(env, "bundle", "exec", "rails", "test") || exit(1)
   end
 end
