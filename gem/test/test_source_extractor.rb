@@ -215,4 +215,73 @@ class TestSourceExtractor < Minitest::Test
       extractor.failed_files.each { |failure| assert_match(/\Aline \d+: \S/, failure.message) }
     end
   end
+
+  def extract_with_external(code, external)
+    Dir.mktmpdir do |dir|
+      File.write(File.join(dir, "sample.rb"), code)
+      extractor = Escriba::SourceExtractor.new(paths: [dir], external: external)
+      extractor.strings # extracts while the file is there
+      return extractor
+    end
+  end
+
+  def test_external_strings_get_the_entries_of_the_equivalent_literal_calls
+    literal = extract_with_external(<<~RUBY, {})
+      E18n.t("Clear %{field}", meaning: "to empty a field")
+      E18n.t(one: "1 result", other: "%{count} results", count: n)
+    RUBY
+    external = extract_with_external("", {
+      "SomeGem" => [
+        { copy: "Clear %{field}", meaning: "to empty a field" },
+        { one: "1 result", other: "%{count} results", meaning: nil },
+      ],
+    })
+
+    fields = ->(s) { s.to_h.except(:file, :line) }
+    assert_equal literal.strings.map(&fields), external.strings.map(&fields)
+    assert_equal [["SomeGem", nil]] * 2, external.strings.map { |s| [s.file, s.line] }
+    assert_equal [["SomeGem", nil, ["field"]], ["SomeGem", nil, ["count"]]],
+      external.occurrences.map { |o| [o.file, o.line, o.interpolation_names] }
+  end
+
+  def test_an_external_string_also_in_the_source_is_one_entry_with_both_occurrences
+    extractor = extract_with_external(%(E18n.t("Cancel")), { "SomeGem" => [{ copy: "Cancel" }] })
+
+    assert_equal [["Cancel", 1]], extractor.strings.map { |s| [s.source_copy, s.line] }
+    assert_equal [1, nil], extractor.occurrences.map(&:line)
+  end
+
+  def test_a_callable_is_evaluated_when_the_strings_are_extracted
+    available = []
+    extractor = Escriba::SourceExtractor.new(paths: [], external: { "SomeGem" => -> { available } })
+    available << { copy: "Added after configuring" }
+
+    assert_equal ["Added after configuring"], extractor.strings.map(&:source_copy)
+  end
+
+  def test_malformed_external_strings_raise_naming_the_label_and_the_element
+    {
+      "Cancel" => "each string must be a Hash of E18n.t arguments",
+      { meaning: "x" } => "needs a :copy or plural forms",
+      { one: "1 file" } => "a plural needs an :other form",
+      { copy: "A", other: "B" } => "cannot have both :copy and plural forms",
+      { copy: :cancel } => "copy and plural forms must be Strings",
+      { one: 1, other: "B" } => "copy and plural forms must be Strings",
+      { copy: "A", meaning: 1 } => "meaning must be a String",
+      { copy: "A", context: "x" } => "unknown key(s) :context",
+      { "copy" => "A" } => "unknown key(s) \"copy\"",
+    }.each do |element, problem|
+      error = assert_raises(Escriba::ArgumentError) do
+        Escriba::SourceExtractor.new(paths: [], external: { "SomeGem" => [element] }).strings
+      end
+      assert_equal %(external_strings["SomeGem"]: #{problem}: #{element.inspect}), error.message
+    end
+  end
+
+  def test_external_strings_that_are_not_an_array_raise
+    error = assert_raises(Escriba::ArgumentError) do
+      Escriba::SourceExtractor.new(paths: [], external: { "SomeGem" => -> { { copy: "A" } } }).strings
+    end
+    assert_includes error.message, %(external_strings["SomeGem"] must be an Array)
+  end
 end

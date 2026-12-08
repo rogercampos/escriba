@@ -70,7 +70,7 @@ module Escriba
 
         listed = sites.map do |site|
           names = site.interpolation_names.map { |name| "%{#{name}}" }.join(", ")
-          "#{names} at #{rel(site.file)}:#{site.line}"
+          "#{names} at #{rel(site.file)}#{":#{site.line}" if site.line}"
         end
         "#{Escriba.source_text(by_key.fetch(key)).inspect} names its interpolations differently at each call " \
           "site, and one translation serves them all (give each a different `meaning:`, or use the same names): " \

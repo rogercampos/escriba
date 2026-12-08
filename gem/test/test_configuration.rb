@@ -25,6 +25,14 @@ class TestConfiguration < Minitest::Test
     assert_equal %i[es fr], Escriba.translated_locales
   end
 
+  def test_external_strings_default_to_none_and_take_a_label
+    assert_empty Escriba.config.external_strings
+
+    Escriba.configure { |c| c.external_strings["SomeGem"] = [{ copy: "Clear" }] }
+
+    assert_equal({ "SomeGem" => [{ copy: "Clear" }] }, Escriba.config.external_strings)
+  end
+
   def test_reset_config_restores_defaults
     Escriba.configure { |c| c.dev_locale = :de }
     Escriba.reset_config!

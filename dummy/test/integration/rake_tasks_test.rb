@@ -105,4 +105,23 @@ class RakeTasksTest < ActiveSupport::TestCase
       assert_includes problems, "  - Could not parse app/views/demo/broken.html.erb: line "
     end
   end
+
+  test "external strings fail escriba:check until escriba:dump_yml adds them, and count as usages" do
+    in_app_copy do |root|
+      Escriba.config.external_strings["SomeGem"] = -> { [{ copy: "Dismiss", meaning: "to close a notice" }] }
+
+      problems = assert_check_fails
+      assert_includes problems,
+        "  - config/locales/escriba.es.yml is out of date (1 new string(s) without an entry): run bin/rails escriba:dump_yml"
+
+      run_task("escriba:dump_yml")
+      assert_match(/^    # Dismiss\n    # meaning: to close a notice\n    \h{16}: ''$/,
+        root.join("config/locales/escriba.fr.yml").read)
+
+      out, = run_task("escriba:check")
+      assert_match(/\Aescriba:check OK: 11 strings,/, out)
+    ensure
+      Escriba.config.external_strings.clear
+    end
+  end
 end

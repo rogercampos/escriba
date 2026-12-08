@@ -25,7 +25,7 @@ class TestCheck < Minitest::Test
   end
 
   def extractor
-    Escriba::SourceExtractor.new(paths: [@app])
+    Escriba::SourceExtractor.new(paths: [@app], external: Escriba.config.external_strings)
   end
 
   def check
@@ -75,6 +75,26 @@ class TestCheck < Minitest::Test
 
     assert_equal 1, check.problems.size
     assert_includes check.problems.first, "%{name} at app/page.rb:1; %{title} at app/page.rb:2"
+  end
+
+  def test_reports_a_catalog_missing_an_external_string_as_out_of_date
+    source(%(E18n.t("Save")))
+    dump
+    Escriba.config.external_strings["SomeGem"] = [{ copy: "Clear" }]
+
+    assert_equal ["config/locales/escriba.es.yml is out of date (1 new string(s) without an entry): " \
+                  "run bin/rails escriba:dump_yml"], check.problems
+    dump
+    assert check.ok?, check.problems.inspect
+  end
+
+  def test_reports_an_external_string_naming_its_interpolations_unlike_a_call_site
+    source(%(E18n.t("Edit %{name}", name: a)))
+    Escriba.config.external_strings["SomeGem"] = [{ copy: "Edit %{title}" }]
+    dump
+
+    assert_equal 1, check.problems.size
+    assert_includes check.problems.first, "%{name} at app/page.rb:1; %{title} at SomeGem"
   end
 
   def test_reports_a_missing_file

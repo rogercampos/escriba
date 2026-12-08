@@ -243,7 +243,43 @@ form of the call. Before hashing:
 Escriba.configure do |config|
   config.dev_locale = :en                 # the locale of the copy in the code
   config.available_locales = %i[en es]    # defaults to I18n.available_locales
+  config.external_strings["SomeGem"] = -> { SomeGem.translatable_strings } # see below
 end
+```
+
+### Translating a gem's copy
+
+The catalog is built from the `E18n.t` calls in `app/` and `lib/`, so copy that
+lives elsewhere — a gem's UI messages — never reaches it. Add it with
+`config.external_strings`, keyed by a label naming where the strings come from:
+
+```ruby
+config.external_strings["SomeGem"] = -> { SomeGem.translatable_strings }
+```
+
+The value is an Array, or a callable returning one, evaluated each time the
+strings are extracted (`escriba:dump_yml`, `escriba:check`, `escriba:stats`),
+so it sees the fully booted app. Each element holds the arguments of an
+`E18n.t` call:
+
+```ruby
+{ copy: "Clear", meaning: "to empty a field" }               # meaning: optional
+{ one: "1 result", other: "%{count} results", meaning: nil } # other: required
+```
+
+Each becomes exactly the entry a literal `E18n.t` call with those arguments
+would: a string the app also uses is one entry, and `escriba:check` reports
+the label in place of a file and line (`... at SomeGem`). A malformed element
+raises `Escriba::ArgumentError`, naming the label and the element.
+
+The gem then translates its copy by calling `E18n.t` with it at runtime, usually
+through a hook the app sets. Its copy isn't a literal there, so set the hook in
+`config/initializers` (which isn't scanned), not in `app/` or `lib/`, where it
+would be reported as a dynamic call:
+
+```ruby
+# config/initializers/some_gem.rb
+SomeGem.translate = ->(*args, **opts) { E18n.t(*args, **opts) }
 ```
 
 ## Rake tasks

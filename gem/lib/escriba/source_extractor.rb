@@ -13,6 +13,12 @@ module Escriba
   # Calls with dynamic arguments can't be: they are collected in #dynamic_calls
   # so callers can report them. They still render the copy they are given, but
   # never in another locale.
+  #
+  # Strings from outside the scanned tree (a gem's copy, say) come in through
+  # `external`: { label => Array, or a callable returning one }, each element
+  # holding the arguments of an E18n.t call ({ copy:, meaning: } or plural
+  # forms and meaning:). Each becomes the entry a literal E18n.t call with those
+  # arguments would, with the label as its file and no line.
   class SourceExtractor
     ExtractedString = Struct.new(:key, :source_copy, :meaning, :plural, :interpolation_names, :file, :line,
       keyword_init: true)
@@ -26,9 +32,35 @@ module Escriba
     Occurrence = Struct.new(:key, :file, :line, :interpolation_names, keyword_init: true)
 
     GLOB = "**/*.{rb,erb}"
+    EXTERNAL_KEYS = [:copy, :meaning, *KeyDeriver::PLURAL_FORM_KEYS].freeze
 
-    def initialize(paths:)
+    # The entry of an E18n.t(copy, meaning:) call.
+    def self.singular_entry(copy, meaning)
+      ExtractedString.new(
+        key: KeyDeriver.for_singular(copy, meaning: meaning),
+        source_copy: copy,
+        meaning: meaning,
+        plural: false,
+        interpolation_names: KeyDeriver.interpolation_names(copy),
+      )
+    end
+
+    # The entry of an E18n.t(**forms, meaning:) call; nil without an :other form.
+    def self.plural_entry(forms, meaning)
+      return nil unless forms.key?(:other)
+
+      ExtractedString.new(
+        key: KeyDeriver.for_plural(meaning: meaning, **forms),
+        source_copy: forms.transform_keys(&:to_s),
+        meaning: meaning,
+        plural: true,
+        interpolation_names: forms.values.flat_map { |v| KeyDeriver.interpolation_names(v) }.uniq,
+      )
+    end
+
+    def initialize(paths:, external: {})
       @paths = Array(paths)
+      @external = external
       @strings = nil
       @dynamic_calls = []
       @failed_files = []
@@ -69,7 +101,53 @@ module Escriba
 
       sink = {}
       files.each { |file| extract_file(file, sink) }
+      @external.each { |label, strings| extract_external(label, strings, sink) }
       @strings = sink.values
+    end
+
+    def extract_external(label, strings, sink)
+      strings = strings.call if strings.respond_to?(:call)
+      unless strings.is_a?(Array)
+        raise Escriba::ArgumentError, "external_strings[#{label.inspect}] must be an Array (or a callable " \
+                                      "returning one), not #{strings.inspect}"
+      end
+
+      strings.each do |element|
+        entry = external_entry(label, element)
+        entry.file = label
+        @occurrences << Occurrence.new(key: entry.key, file: label, line: nil,
+          interpolation_names: entry.interpolation_names)
+        sink[entry.key] ||= entry
+      end
+    end
+
+    # Validated as E18n.t validates its arguments, but up front: a malformed
+    # element would otherwise silently never reach the catalog.
+    def external_entry(label, element)
+      problem = external_problem(element)
+      raise Escriba::ArgumentError, "external_strings[#{label.inspect}]: #{problem}: #{element.inspect}" if problem
+
+      forms = element.slice(*KeyDeriver::PLURAL_FORM_KEYS)
+      if forms.any?
+        self.class.plural_entry(forms, element[:meaning])
+      else
+        self.class.singular_entry(element[:copy], element[:meaning])
+      end
+    end
+
+    def external_problem(element)
+      return "each string must be a Hash of E18n.t arguments" unless element.is_a?(Hash)
+
+      unknown = element.keys - EXTERNAL_KEYS
+      return "unknown key(s) #{unknown.map(&:inspect).join(", ")}" if unknown.any?
+
+      forms = element.slice(*KeyDeriver::PLURAL_FORM_KEYS)
+      return "needs a :copy or plural forms" if forms.empty? && !element.key?(:copy)
+      return "cannot have both :copy and plural forms" if forms.any? && element.key?(:copy)
+      return "a plural needs an :other form" if forms.any? && !forms.key?(:other)
+      return "copy and plural forms must be Strings" unless element.except(:meaning).values.all?(String)
+
+      "meaning must be a String" unless element[:meaning].nil? || element[:meaning].is_a?(String)
     end
 
     def files
@@ -145,9 +223,9 @@ module Escriba
         forms = kwargs.slice(*KeyDeriver::PLURAL_FORM_KEYS)
 
         entry = if forms.any?
-                  plural_entry(forms, meaning)
+                  SourceExtractor.plural_entry(forms, meaning)
                 elsif positional.size == 1 && (copy = literal_string(positional.first))
-                  singular_entry(copy, meaning)
+                  SourceExtractor.singular_entry(copy, meaning)
                 end
         return dynamic!(node) unless entry
 
@@ -190,28 +268,6 @@ module Escriba
           kwargs[name] = value
         end
         kwargs
-      end
-
-      def singular_entry(copy, meaning)
-        ExtractedString.new(
-          key: KeyDeriver.for_singular(copy, meaning: meaning),
-          source_copy: copy,
-          meaning: meaning,
-          plural: false,
-          interpolation_names: KeyDeriver.interpolation_names(copy),
-        )
-      end
-
-      def plural_entry(forms, meaning)
-        return nil unless forms.key?(:other)
-
-        ExtractedString.new(
-          key: KeyDeriver.for_plural(meaning: meaning, **forms),
-          source_copy: forms.transform_keys(&:to_s),
-          meaning: meaning,
-          plural: true,
-          interpolation_names: forms.values.flat_map { |v| KeyDeriver.interpolation_names(v) }.uniq,
-        )
       end
 
       def dynamic!(node)

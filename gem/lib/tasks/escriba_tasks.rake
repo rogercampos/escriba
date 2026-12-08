@@ -2,7 +2,7 @@
 
 def escriba_extractor
   paths = [Rails.root.join("app"), Rails.root.join("lib")].select(&:exist?)
-  Escriba::SourceExtractor.new(paths: paths)
+  Escriba::SourceExtractor.new(paths: paths, external: Escriba.config.external_strings)
 end
 
 def escriba_dir
