@@ -113,7 +113,7 @@ Say you're building a feature with new copy in views:
    This rewrites `config/locales/escriba.<locale>.yml`, one file per locale in
    `available_locales` except the dev locale (other locale files are left
    alone). The catalog comes from **static extraction**: the source tree
-   (`app/`, `lib/`, including `.erb` views) is parsed with Prism for `E18n.t`
+   (`app/`, `lib/`, including `.erb` views and `.rake` tasks) is parsed with Prism for `E18n.t`
    calls, so brand-new strings appear even though they have never executed.
    New entries are blank, annotated with the source copy as a comment:
 

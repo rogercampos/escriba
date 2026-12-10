@@ -25,7 +25,7 @@ module Escriba
     # "Edit %{name}" and "Edit %{title}" are one key).
     Occurrence = Struct.new(:key, :file, :line, :interpolation_names, keyword_init: true)
 
-    GLOB = "**/*.{rb,erb}"
+    GLOB = "**/*.{rb,erb,rake}"
 
     def initialize(paths:)
       @paths = Array(paths)
