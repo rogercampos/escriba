@@ -43,15 +43,17 @@ module Escriba
 
     # The files are edited by hand, so only well-formed values are served:
     # blank skeleton entries, blank plural forms and YAML-typed scalars (an
-    # unquoted `123` or `yes`) count as missing. `escriba:check` reports the
-    # malformed ones.
+    # unquoted `123` or `yes`) count as missing. A plural without a usable
+    # `other` form counts as missing as a whole: I18n falls back to `other`
+    # for any category the entry lacks, and raises when `other` is missing
+    # too. `escriba:check` reports the malformed ones.
     def file_value(value)
       case value
       when String
         value.strip.empty? ? nil : value
       when Hash
         forms = value.select { |_, v| v.is_a?(String) && !v.strip.empty? }
-        forms.empty? ? nil : forms
+        forms.key?(:other) ? forms : nil
       end
     end
   end

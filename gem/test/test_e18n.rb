@@ -164,6 +164,17 @@ class TestE18n < Minitest::Test
     assert_equal "2 fitxers", E18n.t(one: "1 file", other: "%{count} files", count: 2)
   end
 
+  # Without an `other` form the entry can't answer most counts, so the whole
+  # entry falls back to the source forms rather than raising.
+  def test_a_plural_without_an_other_form_falls_back_to_the_source_forms
+    store_yml(:es, Escriba::KeyDeriver.for_plural(one: "1 file", other: "%{count} files"),
+      { one: "1 fitxer", other: "" })
+
+    I18n.locale = :es
+    assert_equal "5 files", E18n.t(one: "1 file", other: "%{count} files", count: 5)
+    assert_equal "1 file", E18n.t(one: "1 file", other: "%{count} files", count: 1)
+  end
+
   # ---------------- Non-Escriba I18n keys still work ----------------
 
   def test_non_escriba_keys_pass_through_to_the_simple_backend
