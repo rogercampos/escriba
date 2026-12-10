@@ -204,6 +204,20 @@ class TestSourceExtractor < Minitest::Test
     assert_equal [["Footer", 3]], strings.map { |s| [s.source_copy, s.line] }
   end
 
+  def test_extracts_calls_from_rake_files
+    strings, dynamic = extract(<<~RAKE, file: "tasks/posts.rake")
+      namespace :posts do
+        task :announce do
+          puts E18n.t("New posts this week")
+        end
+      end
+    RAKE
+
+    assert_empty dynamic
+    assert_equal [["New posts this week", 3]], strings.map { |s| [s.source_copy, s.line] }
+    assert_match(/posts\.rake\z/, strings.first.file)
+  end
+
   def test_a_file_with_invalid_syntax_is_reported_as_failed
     Dir.mktmpdir do |dir|
       File.write(File.join(dir, "broken.rb"), 'def label = E18n.t("Lost",')
