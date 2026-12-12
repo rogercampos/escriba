@@ -95,9 +95,10 @@ class TestSourceExtractor < Minitest::Test
       I18n.t("not.escriba")
       t("helper call")
       Foo.t("other")
+      E18n.t("Kept")
     RUBY
 
-    assert_empty strings
+    assert_equal ["Kept"], strings.map(&:source_copy)
     assert_empty dynamic
   end
 
