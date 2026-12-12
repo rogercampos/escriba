@@ -9,12 +9,9 @@ class TestTranslationValidator < Minitest::Test
 
   # ---------------- singular ----------------
 
-  def test_singular_ok
-    assert_empty codes(value: "Guardar", source_copy: "Save")
-  end
-
   def test_singular_missing_when_nil
     assert_equal [:missing], codes(value: nil, source_copy: "Save")
+    assert_empty codes(value: "Guardar", source_copy: "Save")
   end
 
   def test_singular_missing_when_blank
@@ -25,8 +22,10 @@ class TestTranslationValidator < Minitest::Test
     # A value byte-identical to the source is undecidable from the string alone:
     # it can be a legit cognate/brand/acronym (DNS, Avatar, Plan) just as easily
     # as a missed translation. "Pending" is tracked by provenance (no value), not
-    # by string equality, so identical-to-source is no longer flagged.
-    assert_empty codes(value: "Save", source_copy: "Save")
+    # by string equality, so identical-to-source is no longer flagged: the only
+    # issue reported here is the dropped interpolation.
+    assert_equal [:missing_interpolation],
+      codes(value: "Save", source_copy: "Save", source_interpolations: %w[name])
   end
 
   def test_singular_unknown_interpolation
@@ -38,9 +37,6 @@ class TestTranslationValidator < Minitest::Test
   def test_singular_missing_interpolation
     assert_equal [:missing_interpolation],
       codes(value: "Hola", source_copy: "Hello %{name}")
-  end
-
-  def test_singular_interpolation_ok
     assert_empty codes(value: "Hola %{name}", source_copy: "Hello %{name}")
   end
 
@@ -52,25 +48,18 @@ class TestTranslationValidator < Minitest::Test
 
   # ---------------- plural ----------------
 
-  def test_plural_ok
-    assert_empty codes(
-      value: { "one" => "1 elemento", "other" => "%{count} elementos" },
-      source_copy: { "one" => "1 item", "other" => "%{count} items" },
-      plural: true,
-    )
-  end
-
   def test_plural_missing_when_empty
     assert_equal [:missing], codes(value: {}, source_copy: { "other" => "%{count} items" }, plural: true)
   end
 
   def test_plural_missing_other_form
-    issues = codes(
-      value: { "one" => "1 elemento" },
-      source_copy: { "one" => "1 item", "other" => "%{count} items" },
-      plural: true,
+    source_copy = { "one" => "1 item", "other" => "%{count} items" }
+
+    assert_equal [:missing_plural_other],
+      codes(value: { "one" => "1 elemento" }, source_copy: source_copy, plural: true)
+    assert_empty codes(
+      value: { "one" => "1 elemento", "other" => "%{count} elementos" }, source_copy: source_copy, plural: true
     )
-    assert_includes issues, :missing_plural_other
   end
 
   def test_plural_missing_a_form_its_locale_uses
@@ -90,11 +79,13 @@ class TestTranslationValidator < Minitest::Test
   end
 
   def test_plural_one_form_may_omit_count_without_missing_interpolation
-    # "one" has no %{count}; plural must NOT flag missing_interpolation.
-    assert_empty codes(
+    # "one" has no %{count}; plural must NOT flag missing_interpolation. The
+    # locale's missing "few" form is the only issue reported.
+    assert_equal [:missing_plural_form], codes(
       value: { "one" => "un elemento", "other" => "%{count} elementi" },
       source_copy: { "one" => "1 item", "other" => "%{count} items" },
       plural: true,
+      plural_forms: %i[one few other],
     )
   end
 
@@ -107,10 +98,12 @@ class TestTranslationValidator < Minitest::Test
   end
 
   def test_plural_forms_identical_to_source_is_not_an_issue
-    assert_empty codes(
+    # The locale's missing "few" form is the only issue reported.
+    assert_equal [:missing_plural_form], codes(
       value: { "one" => "1 item", "other" => "%{count} items" },
       source_copy: { "one" => "1 item", "other" => "%{count} items" },
       plural: true,
+      plural_forms: %i[one few other],
     )
   end
 end
