@@ -144,4 +144,21 @@ class TestKeyDeriver < Minitest::Test
     b = KD.for_plural(one: "1 item", other: "%{n} items")
     assert_equal a, b
   end
+
+  # --- stability ---
+
+  # Keys are stored in every app's locale files, so a key that changes
+  # (a new JSON generator, a tweak to the canonical form) orphans every
+  # translation. These values must never change.
+
+  def test_for_singular_keys_are_stable
+    assert_equal "d29e72ba32050c50", KD.for_singular("Save")
+    assert_equal "0a5a78301d2e3603", KD.for_singular("Save", meaning: "to store")
+    assert_equal "2d0b334204294b49", KD.for_singular("Hi %{name}, <b>\"Añadir\"</b> /   ✓")
+  end
+
+  def test_for_plural_keys_are_stable
+    assert_equal "70e27c384fa96f7b", KD.for_plural(one: "1 file", other: "%{count} files")
+    assert_equal "c0e353103422e5c2", KD.for_plural(meaning: "disk", one: "1 file", other: "%{count} files")
+  end
 end
