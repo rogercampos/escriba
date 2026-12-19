@@ -115,6 +115,46 @@ class TestE18n < Minitest::Test
     assert_equal "5 elementos", E18n.t(one: "1 item", other: "%{count} items", count: 5)
   end
 
+  # Polish's plural rule, as rails-i18n declares it, cut down to whole numbers.
+  # In a backend of its own, which caches each locale's rule.
+  def with_polish
+    backend, locales = I18n.backend, I18n.available_locales
+    I18n.backend = Escriba::Backend.new
+    I18n.available_locales = locales + [:pl]
+    rule = lambda do |n|
+      next :one if n == 1
+
+      [2, 3, 4].include?(n % 10) && ![12, 13, 14].include?(n % 100) ? :few : :many
+    end
+    I18n.backend.store_translations(:pl, i18n: { plural: { keys: %i[one few many other], rule: rule } })
+    I18n.with_locale(:pl) { yield }
+  ensure
+    I18n.backend = backend
+    I18n.available_locales = locales
+  end
+
+  def pages(count)
+    E18n.t(one: "1 page", other: "%{count} pages", count: count)
+  end
+
+  def test_a_translation_uses_plural_forms_the_source_does_not_have
+    with_polish do
+      store_yml(:pl, Escriba::KeyDeriver.for_plural(one: "1 page", other: "%{count} pages"),
+        { one: "1 strona", few: "%{count} strony", many: "%{count} stron", other: "%{count} strony (inne)" })
+
+      assert_equal ["1 strona", "3 strony", "5 stron", "12 stron", "22 strony"], [1, 3, 5, 12, 22].map { |n| pages(n) }
+    end
+  end
+
+  def test_a_count_whose_plural_form_is_blank_shows_the_other_form
+    with_polish do
+      store_yml(:pl, Escriba::KeyDeriver.for_plural(one: "1 page", other: "%{count} pages"),
+        { one: "1 strona", few: "", many: "%{count} stron", other: "%{count} strony (inne)" })
+
+      assert_equal ["1 strona", "3 strony (inne)", "5 stron"], [1, 3, 5].map { |n| pages(n) }
+    end
+  end
+
   def test_meaning_selects_a_different_entry
     store_yml(:es, Escriba::KeyDeriver.for_singular("Save", meaning: "to store"), "Guardar")
     store_yml(:es, Escriba::KeyDeriver.for_singular("Save", meaning: "to rescue"), "Rescatar")
