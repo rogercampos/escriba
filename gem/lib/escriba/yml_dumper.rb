@@ -77,7 +77,7 @@ module Escriba
     end
 
     def file_content(locale, existing)
-      lines = [HEADER.chomp, "#{locale}:"]
+      lines = [HEADER.chomp, locale_line(locale)]
       if catalog.empty?
         lines << "  #{YmlFormat::NAMESPACE}: {}"
       else
@@ -88,15 +88,23 @@ module Escriba
       lines.join("\n") + "\n"
     end
 
+    # Through Psych, so that a locale YAML would read as something else is
+    # quoted: a bare `no:` (Norwegian) is the key false.
+    def locale_line(locale)
+      YAML.dump({ locale.to_s => nil }).delete_prefix("---\n").rstrip
+    end
+
     def entry_lines(entry, existing_value, locale_forms)
       indent = " " * 4
       comment_lines(entry, indent) + value_lines(entry, existing_value, locale_forms, indent)
     end
 
+    # Split on every line break YAML knows, not just "\n": whatever follows one
+    # would be left out of the comment.
     def comment_lines(entry, indent)
-      lines = Escriba.source_text(entry).split("\n").map { |line| "#{indent}# #{line}" }
-      lines << "#{indent}# meaning: #{entry.meaning}" if entry.meaning && !entry.meaning.empty?
-      lines
+      texts = [Escriba.source_text(entry)]
+      texts << "meaning: #{entry.meaning}" if entry.meaning && !entry.meaning.empty?
+      texts.flat_map { |text| text.split(/\R/) }.map { |line| "#{indent}# #{line}" }
     end
 
     def value_lines(entry, existing_value, locale_forms, indent)

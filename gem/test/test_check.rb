@@ -121,6 +121,17 @@ class TestCheck < Minitest::Test
     assert check.problems.first.start_with?("Invalid YAML in config/locales/escriba.es.yml")
   end
 
+  def test_reports_a_file_whose_top_level_key_is_not_its_locale
+    source(%(E18n.t("Save")))
+    path = File.join(@locales, "escriba.es.yml")
+
+    [YAML.dump("it" => { "escriba" => { key("Save") => "Salva" } }), "just text\n"].each do |content|
+      File.write(path, content)
+
+      assert_equal [%(Invalid YAML in config/locales/escriba.es.yml: the top-level key must be "es")], check.problems
+    end
+  end
+
   def test_reports_values_with_interpolation_errors
     source(%(E18n.t("Hello %{name}", name: n)))
     dump
