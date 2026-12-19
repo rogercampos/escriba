@@ -25,10 +25,17 @@ module Escriba
 
     # The {key => value} entries of a dump file. These files are hand-edited
     # (that's the workflow), so parse errors must name the file — and aliases,
-    # which a human may legitimately use, are allowed.
+    # which a human may legitimately use, are allowed. A file under another
+    # top-level key (copied from another locale's, say) is an error too: taken
+    # as empty, the next dump would erase its values.
     def entries(file)
+      locale = locale_of(file)
       data = YAML.safe_load(File.read(file, encoding: Encoding::UTF_8), aliases: true) || {}
-      data.dig(locale_of(file), NAMESPACE) || {}
+      unless data.is_a?(Hash) && (data.empty? || data.key?(locale))
+        raise Escriba::InvalidDumpFile, "#{file}: the top-level key must be #{locale.inspect}"
+      end
+
+      data.dig(locale, NAMESPACE) || {}
     rescue Psych::Exception => e
       raise Escriba::InvalidDumpFile, "#{file}: #{e.message}"
     end

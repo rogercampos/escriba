@@ -70,6 +70,73 @@ class TestYmlDumper < Minitest::Test
     end
   end
 
+  # YAML reads a bare `no:` as false, so the locale has to be quoted for the
+  # file to be found again under its own name.
+  def test_keeps_the_values_of_a_locale_whose_code_yaml_reads_as_a_boolean
+    Escriba.config.available_locales = %i[en no]
+    save = singular("Save")
+
+    Dir.mktmpdir do |dir|
+      path = File.join(dir, "escriba.no.yml")
+      dump(dir, save)
+      File.write(path, File.read(path, encoding: Encoding::UTF_8).sub("#{save.key}: ''", "#{save.key}: Lagre"))
+
+      dump(dir, save, singular("Delete"))
+
+      assert_equal "Lagre", entries(dir, :no)[save.key]
+    end
+  end
+
+  # About one key in 2,000 is all digits, which YAML reads as a number unless
+  # it is quoted.
+  def test_a_translation_whose_key_is_all_digits_is_kept_and_served
+    item = singular("Item 749")
+    assert_equal "4920908572645120", item.key
+
+    Dir.mktmpdir do |dir|
+      write_yml(dir, :es, { item.key => "Elemento 749" })
+      dump(dir, item)
+      path = File.join(dir, "escriba.es.yml")
+      I18n.load_path += [path]
+      I18n.backend.reload!
+
+      assert_equal "Elemento 749", I18n.with_locale(:es) { E18n.t("Item 749") }
+    ensure
+      I18n.load_path -= [path]
+    end
+  end
+
+  def test_keeps_values_yaml_could_misread_exactly_as_they_are
+    values = ["yes", "123", "2026-01-01", "Nota: # 1", "- guión", " con espacios ", "Dos\nlíneas\n", "Final\n\n",
+      "\"comillas\" y 'simples'", "palabra " * 40]
+    strings = values.each_index.map { |i| singular("Copy #{i}") }
+    translations = strings.map(&:key).zip(values).to_h
+
+    Dir.mktmpdir do |dir|
+      write_yml(dir, :es, translations)
+
+      dump(dir, *strings)
+
+      assert_equal translations, entries(dir, :es)
+    end
+  end
+
+  # A file copied from another locale's, its first line left as it was.
+  def test_refuses_to_overwrite_a_file_whose_top_level_key_is_not_its_locale
+    save = singular("Save")
+
+    Dir.mktmpdir do |dir|
+      path = File.join(dir, "escriba.it.yml")
+      content = YAML.dump("es" => { "escriba" => { save.key => "Salva" } })
+      File.write(path, content)
+
+      error = assert_raises(Escriba::InvalidDumpFile) { dump(dir, save) }
+
+      assert_equal %(#{path}: the top-level key must be "it"), error.message
+      assert_equal content, File.read(path)
+    end
+  end
+
   def test_drops_entries_for_strings_no_longer_in_the_source
     save = singular("Save")
 
@@ -135,6 +202,23 @@ class TestYmlDumper < Minitest::Test
 
       assert_includes content, "# Save"
       assert_includes content, "# meaning: verb, button label"
+    end
+  end
+
+  def test_comments_every_line_of_a_multi_line_copy_and_meaning
+    strings = [
+      singular("Dear customer,\nthank you", meaning: "email opening,\nformal"),
+      singular("Old\rMac"),
+      singular("Line\u2028separator"),
+    ]
+
+    Dir.mktmpdir do |dir|
+      dump(dir, *strings)
+      content = File.read(File.join(dir, "escriba.es.yml"), encoding: Encoding::UTF_8)
+
+      assert_includes content,
+        "    # Dear customer,\n    # thank you\n    # meaning: email opening,\n    # formal\n    #{strings.first.key}: ''\n"
+      assert_equal strings.map(&:key).sort, entries(dir, :es).keys.sort
     end
   end
 
