@@ -186,4 +186,15 @@ class TestCheck < Minitest::Test
     translate(plural_key, { "one" => "1 fitxer", "other" => "" })
     assert_includes check.problems.first, %(Missing the required "other" plural form.)
   end
+
+  def test_reports_a_file_whose_entries_are_not_a_map_under_its_locale
+    source(%(E18n.t("Save")))
+
+    ["es: Guardar\n", "es:\n  escriba:\n    #{key("Save")}:Guardar\n"].each do |content|
+      File.write(File.join(@locales, "escriba.es.yml"), content)
+
+      assert_equal ["Invalid YAML in config/locales/escriba.es.yml: the entries must be a map of keys to values " \
+                    'under "es" > "escriba"'], check.problems
+    end
+  end
 end

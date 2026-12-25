@@ -137,6 +137,29 @@ class TestYmlDumper < Minitest::Test
     end
   end
 
+  # Slips of a hand edit that leave the values somewhere the dump doesn't read.
+  def test_refuses_to_overwrite_a_file_whose_entries_are_not_a_map_under_its_locale
+    save = singular("Save")
+    misplaced = {
+      "escriba at the top level" => "es:\nescriba:\n  #{save.key}: Guardar\n",
+      "entries directly under the locale" => "es:\n  #{save.key}: Guardar\n",
+      "no space after the colon" => "es:\n  escriba:\n    #{save.key}:Guardar\n",
+      "a list" => "es:\n  escriba:\n    - #{save.key}: Guardar\n",
+    }
+
+    misplaced.each do |slip, content|
+      Dir.mktmpdir do |dir|
+        path = File.join(dir, "escriba.es.yml")
+        File.write(path, content)
+
+        error = assert_raises(Escriba::InvalidDumpFile, slip) { dump(dir, save) }
+
+        assert_equal %(#{path}: the entries must be a map of keys to values under "es" > "escriba"), error.message
+        assert_equal content, File.read(path), slip
+      end
+    end
+  end
+
   def test_drops_entries_for_strings_no_longer_in_the_source
     save = singular("Save")
 
