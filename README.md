@@ -166,9 +166,10 @@ Fails, listing every problem, when:
   names;
 - a file is out of step with the source (`escriba:dump_yml` fixes it): missing,
   a new string without an entry, an entry for a string gone from the source, a
-  file for a locale that isn't translated, invalid YAML, or a top-level key that
-  isn't the file's locale (fix these two by hand: the dump stops at them rather
-  than overwrite the file). How a value is formatted doesn't matter: edit the
+  file for a locale that isn't translated, invalid YAML, a top-level key that
+  isn't the file's locale, or entries that aren't a map under `<locale>:` and
+  `escriba:` (fix these three by hand: the dump stops at them rather than
+  overwrite the file). How a value is formatted doesn't matter: edit the
   files by hand freely;
 - a value can't be served: not a string (an unquoted `yes` or `123`), unknown
   plural forms, or a lint error — an interpolation the source doesn't have, one

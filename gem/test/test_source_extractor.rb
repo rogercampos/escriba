@@ -230,4 +230,45 @@ class TestSourceExtractor < Minitest::Test
       extractor.failed_files.each { |failure| assert_match(/\Aline \d+: \S/, failure.message) }
     end
   end
+
+  # The extractor reads the copy from the source text and the runtime gets it
+  # from Ruby: a literal they read differently would have a translation in the
+  # file that is never shown.
+  def test_every_way_of_writing_a_literal_gets_the_key_the_runtime_looks_up
+    calls = [
+      %q(E18n.t('It\'s "done" \n')),
+      %q[E18n.t(%q(Terms (v2)))],
+      %q(E18n.t("Caf\u00e9\tand\n  tea")),
+      %q(E18n.t("One " 'two', :meaning => "a " "number")),
+      %q(E18n.t("Hello %{name}", **{ name: "Ana" })),
+      %q(E18n.t(other: "%{count} posts", one: "1 post", count: 1)),
+      %q(::E18n.t "Bare call"),
+      %(E18n.t(<<~TEXT, name: "Ana")\n  Dear %{name},\n\n    your order is ready.\nTEXT\n),
+    ]
+
+    calls.each do |call|
+      strings, dynamic = extract(call)
+      assert_equal [1, 0], [strings.size, dynamic.size], call
+
+      entry = strings.first
+      value = entry.plural ? entry.source_copy.transform_values { "Traducido" } : "Traducido"
+      I18n.backend.store_translations(:es, escriba: { entry.key => value })
+
+      assert_equal "Traducido", I18n.with_locale(:es) { eval(call) }, call
+    end
+  ensure
+    I18n.backend.reload!
+  end
+
+  def test_calls_the_runtime_rejects_are_reported
+    strings, dynamic = extract(<<~RUBY)
+      E18n.t
+      E18n.t(one: "1 post", count: n)
+      E18n.t("Post", "Posts")
+      E18n.t("Kept")
+    RUBY
+
+    assert_equal ["Kept"], strings.map(&:source_copy)
+    assert_equal [1, 2, 3], dynamic.map(&:line)
+  end
 end

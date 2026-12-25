@@ -105,4 +105,42 @@ class RakeTasksTest < ActiveSupport::TestCase
       assert_includes problems, "  - Could not parse app/views/demo/broken.html.erb: line "
     end
   end
+
+  test "escriba:dump_yml writes no file at all when one of them cannot be read" do
+    in_app_copy do |root|
+      root.join("app/views/demo/archive.html.erb").write(%(<p><%= E18n.t("Archive") %></p>\n))
+      # The last one in order, and one the dump would delete
+      root.join("config/locales/escriba.it.yml").write("it:\n  escriba: [\n")
+      root.join("config/locales/escriba.de.yml").write("de:\n  escriba: {}\n")
+      files = -> { root.glob("config/locales/*.yml").to_h { |file| [file.basename.to_s, file.read] } }
+      before = files.call
+
+      error = assert_raises(Escriba::InvalidDumpFile) { run_task("escriba:dump_yml") }
+
+      assert_match(%r{\A#{root}/config/locales/escriba\.it\.yml: }, error.message)
+      assert_equal before, files.call
+    end
+  end
+
+  test "escriba:dump_yml loses no translation of a source file that does not parse for now" do
+    skip "Bug: a file that can't be parsed counts as having no strings, so the dump drops their translations"
+
+    in_app_copy do |root|
+      view = root.join("app/views/demo/show.html.erb")
+      source = view.read
+      spanish = root.join("config/locales/escriba.es.yml")
+      translations = YAML.safe_load(spanish.read)
+
+      view.write("#{source}<% if x %>\n")
+      begin
+        run_task("escriba:dump_yml")
+      rescue SystemExit
+        # Refusing to dump keeps them too
+      end
+      view.write(source)
+      run_task("escriba:dump_yml")
+
+      assert_equal translations, YAML.safe_load(spanish.read)
+    end
+  end
 end
