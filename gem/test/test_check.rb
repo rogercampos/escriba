@@ -187,6 +187,28 @@ class TestCheck < Minitest::Test
     assert_includes check.problems.first, %(Missing the required "other" plural form.)
   end
 
+  # A translator may delete the quotes of a blank entry along with its value.
+  def test_entries_emptied_by_hand_are_untranslated_not_problems
+    plural_key = Escriba::KeyDeriver.for_plural(one: "1 file", other: "%{count} files")
+    source(%(E18n.t("Save")\nE18n.t(one: "1 file", other: "%{count} files", count: n)))
+    path = File.join(@locales, "escriba.es.yml")
+    File.write(path, <<~YAML)
+      es:
+        escriba:
+          #{key("Save")}:
+          #{plural_key}:
+            one:
+            other: "%{count} archivos"
+    YAML
+
+    assert check.ok?, check.problems.inspect
+
+    dump
+    assert_equal({ key("Save") => "", plural_key => { "one" => nil, "other" => "%{count} archivos" } },
+      YAML.safe_load_file(path).dig("es", "escriba"))
+    assert check.ok?, check.problems.inspect
+  end
+
   def test_reports_a_file_whose_entries_are_not_a_map_under_its_locale
     source(%(E18n.t("Save")))
 
