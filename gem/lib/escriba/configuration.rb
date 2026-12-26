@@ -15,11 +15,22 @@ module Escriba
     # show the source copy.
     attr_accessor :require_complete_translations
 
+    # Whether escriba:check fails on validation messages written as bare
+    # strings. On by default: they can't be translated.
+    attr_accessor :check_validation_messages
+
+    # Whether escriba:check fails when one source text is used under more than
+    # one meaning. Off by default: telling them apart is what `meaning:` is for,
+    # but an app may prefer one translation per text.
+    attr_accessor :single_meaning_per_copy
+
     def initialize
       @dev_locale = :en
       @available_locales = nil
       @source_paths = nil
       @require_complete_translations = false
+      @check_validation_messages = true
+      @single_meaning_per_copy = false
     end
 
     def source_paths

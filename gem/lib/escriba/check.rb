@@ -16,6 +16,11 @@ module Escriba
   #   keys ordinalize the names, so "Edit %{name}" and "Edit %{title}" are one
   #   entry, and any translation of it raises a missing-interpolation error at
   #   one of the two call sites. English never shows it.
+  # - Validation messages written as bare strings: they never go through E18n.t,
+  #   so every locale shows them as written
+  #   (config.check_validation_messages, on by default).
+  # - One source text under several meanings, if the app wants a single one
+  #   (config.single_meaning_per_copy, off by default).
   # - Files out of step with the source, which `escriba:dump_yml` fixes: a
   #   missing file, new strings without an entry, entries for strings gone
   #   from the source, a file for a locale that isn't translated, or invalid
@@ -61,7 +66,28 @@ module Escriba
       end
       failed = @extractor.failed_files.map { |failure| "Could not parse #{rel(failure.file)}: #{failure.message}" }
 
-      dynamic + failed + interpolation_name_problems
+      dynamic + failed + interpolation_name_problems + bare_message_problems + meaning_problems
+    end
+
+    def bare_message_problems
+      return [] unless Escriba.config.check_validation_messages
+
+      @extractor.bare_validation_messages.map do |message|
+        "Validation message not wrapped in E18n.t, so it can't be translated (as an option of `validates`, wrap " \
+          "it in a lambda too: `message: ->(*) { E18n.t(\"...\") }`): #{rel(message.file)}:#{message.line}"
+      end
+    end
+
+    def meaning_problems
+      return [] unless Escriba.config.single_meaning_per_copy
+
+      @extractor.strings_sharing_copy.map do |group|
+        listed = group.map do |entry|
+          "#{entry.meaning ? entry.meaning.inspect : "no meaning"} at #{rel(entry.file)}:#{entry.line}"
+        end
+        "#{Escriba.source_text(group.first).inspect} is used under more than one meaning, each with a translation " \
+          "of its own (use the same `meaning:`, or none, everywhere): #{listed.join("; ")}"
+      end
     end
 
     def interpolation_name_problems

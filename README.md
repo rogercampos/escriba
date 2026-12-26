@@ -170,6 +170,12 @@ Fails, listing every problem, when:
   are one entry, and any translation of it breaks one of the two call sites —
   in every locale but English. Give each a different `meaning:`, or use the same
   names;
+- a validation message is a bare string: `errors.add(:name, "is taken")`,
+  `validates :name, presence: { message: "is needed" }`. It never goes through
+  `E18n.t`, so every locale shows it as written. Wrap it, in a lambda when it is
+  an option of `validates` (`message: ->(*) { E18n.t("is needed") }`), so that
+  it is translated per request and not once, when the class loads. Turn the rule
+  off with `config.check_validation_messages = false`;
 - a file is out of step with the source (`escriba:dump_yml` fixes it): missing,
   a new string without an entry, an entry for a string gone from the source, a
   file for a locale that isn't translated, invalid YAML, a top-level key that
@@ -187,6 +193,10 @@ Blank entries are not problems: untranslated strings show the source copy.
 app must ship fully translated, set `config.require_complete_translations = true`
 and the check fails on them too. A plural counts as translated when every form
 its locale uses is filled in.
+
+Using one text under different meanings is not a problem either, since that is
+what `meaning:` is for. If your app would rather have one translation per text,
+`config.single_meaning_per_copy = true` makes the check fail on it.
 
 Lint checks are deliberately limited to what the strings themselves can tell.
 They do not flag a value identical to its source (a cognate, brand or acronym —
@@ -257,6 +267,8 @@ Escriba.configure do |config|
   config.available_locales = %i[en es]    # defaults to I18n.available_locales
   config.source_paths = %w[app lib]       # where the copy is: directories or files, relative to Rails.root
   config.require_complete_translations = false  # true: escriba:check fails on untranslated entries
+  config.check_validation_messages = true       # escriba:check fails on validation messages outside E18n.t
+  config.single_meaning_per_copy = false        # true: escriba:check fails on one text under several meanings
 end
 ```
 

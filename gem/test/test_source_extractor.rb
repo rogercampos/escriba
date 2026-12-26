@@ -279,4 +279,44 @@ class TestSourceExtractor < Minitest::Test
 
     assert_equal [{ "one" => "1 post", "other" => "%{count} posts" }], strings.map(&:source_copy)
   end
+
+  def bare_message_lines(code)
+    Dir.mktmpdir do |dir|
+      File.write(File.join(dir, "post.rb"), code)
+      extractor = Escriba::SourceExtractor.new(paths: [dir])
+      lines = extractor.bare_validation_messages.map(&:line)
+      assert_empty extractor.failed_files
+      return lines
+    end
+  end
+
+  def test_finds_validation_messages_written_as_bare_strings
+    code = <<~'RUBY'
+      validates :title, presence: { message: "is needed" }
+      validates :title, length: { maximum: 9, too_long: "is over %{count}" }
+      validates_format_of :slug, with: /a/, message: "is " "odd"
+      validates_with SlugValidator, message: "is odd"
+      errors.add(:base, "Nothing to publish")
+      record.errors.add :title, "is like #{other.title}"
+      errors.add(:title, :taken, message: "is taken")
+    RUBY
+
+    assert_equal (1..7).to_a, bare_message_lines(code)
+  end
+
+  # The last line shows the scan ran: only it is a bare validation message.
+  def test_strings_that_are_not_validation_messages_are_left_alone
+    code = <<~'RUBY'
+      validates :title, presence: { message: ->(*) { E18n.t("is needed") } }
+      validates :state, inclusion: { in: ["draft", "live"], message: :invalid }
+      errors.add(:title, E18n.t("is taken"))
+      errors.add(:title, :taken)
+      errors.add(:base, "#{first}: #{second}")
+      Result.new(status: "skipped", message: "Took too long")
+      list.add(:title, "Something")
+      errors.add(:base, "Bare")
+    RUBY
+
+    assert_equal [8], bare_message_lines(code)
+  end
 end

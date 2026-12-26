@@ -16,4 +16,11 @@ Escriba.configure do |config|
   # Make escriba:check fail on untranslated entries, which otherwise show the
   # source copy.
   # config.require_complete_translations = true
+
+  # Let validation messages be bare strings, which can't be translated.
+  # escriba:check fails on them by default.
+  # config.check_validation_messages = false
+
+  # Make escriba:check fail when one source text has more than one meaning.
+  # config.single_meaning_per_copy = true
 end

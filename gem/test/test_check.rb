@@ -77,6 +77,28 @@ class TestCheck < Minitest::Test
     assert_includes check.problems.first, "%{name} at app/page.rb:1; %{title} at app/page.rb:2"
   end
 
+  def test_reports_bare_validation_messages
+    source(%(class Post\n  validates :title, presence: { message: "is needed" }\nend))
+    dump
+
+    assert_equal 1, check.problems.size
+    assert_match(/\AValidation message not wrapped in E18n\.t.+: app\/page\.rb:2\z/, check.problems.first)
+
+    Escriba.config.check_validation_messages = false
+    assert check.ok?, check.problems.inspect
+  end
+
+  def test_reports_a_copy_under_several_meanings_when_only_one_is_wanted
+    source(%(E18n.t("Save", meaning: "to store")\nE18n.t("Save")\nE18n.t("Save")\nE18n.t("Edit", meaning: "verb")))
+    dump
+    assert check.ok?, check.problems.inspect
+
+    Escriba.config.single_meaning_per_copy = true
+    assert_equal 1, check.problems.size
+    assert_includes check.problems.first, %("Save" is used under more than one meaning)
+    assert check.problems.first.end_with?(%(: "to store" at app/page.rb:1; no meaning at app/page.rb:2))
+  end
+
   def test_reports_a_missing_file
     source(%(E18n.t("Save")))
 

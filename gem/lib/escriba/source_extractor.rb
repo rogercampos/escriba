@@ -18,6 +18,8 @@ module Escriba
     ExtractedString = Struct.new(:key, :source_copy, :meaning, :plural, :interpolation_names, :file, :line,
       keyword_init: true)
     DynamicCall = Struct.new(:file, :line, keyword_init: true)
+    # A validation message written as a bare string instead of through E18n.t.
+    BareMessage = Struct.new(:file, :line, keyword_init: true)
     FailedFile = Struct.new(:file, :message, keyword_init: true)
     # One per resolved static call site. #strings dedupes by key (a copy used in
     # ten places yields a single ExtractedString), so occurrences are tracked
@@ -33,6 +35,7 @@ module Escriba
       @paths = Array(paths)
       @strings = nil
       @dynamic_calls = []
+      @bare_validation_messages = []
       @failed_files = []
       @occurrences = []
     end
@@ -45,6 +48,14 @@ module Escriba
     def dynamic_calls
       extract
       @dynamic_calls
+    end
+
+    # Validation messages that never go through E18n.t, so nothing extracts them
+    # and every locale shows them as written: `errors.add(:name, "is taken")`
+    # and `validates :name, presence: { message: "is needed" }`.
+    def bare_validation_messages
+      extract
+      @bare_validation_messages
     end
 
     # Every resolved static call site, in source order. Unlike #strings this is
@@ -87,7 +98,7 @@ module Escriba
       result = Prism.parse(ruby_source(file))
       return syntax_error!(file, result.errors.first) unless result.success?
 
-      result.value.accept(Visitor.new(file, sink, @dynamic_calls, @occurrences))
+      result.value.accept(Visitor.new(file, sink, @dynamic_calls, @occurrences, @bare_validation_messages))
     rescue StandardError => e
       @failed_files << FailedFile.new(file: file, message: e.message)
     end
@@ -115,20 +126,69 @@ module Escriba
     end
 
     class Visitor < Prism::Visitor
-      def initialize(file, sink, dynamic_calls, occurrences)
+      # `validates`, `validates!`, `validates_with`, `validates_length_of`...
+      VALIDATION_MACRO = /\Avalidates(?:!|_\w+)?\z/
+      # The validation options that hold a message.
+      MESSAGE_OPTIONS = %w[message too_short too_long wrong_length].freeze
+
+      def initialize(file, sink, dynamic_calls, occurrences, bare_validation_messages)
         @file = file
         @sink = sink
         @dynamic_calls = dynamic_calls
         @occurrences = occurrences
+        @bare_validation_messages = bare_validation_messages
         super()
       end
 
       def visit_call_node(node)
         record(node) if e18n_t?(node)
+        validation_messages(node).each { |message| bare_message!(message) if text_literal?(message) }
         super # arguments may nest further E18n.t calls
       end
 
       private
+
+      # The nodes a call passes as validation messages, whatever they are.
+      def validation_messages(node)
+        args = node.arguments&.arguments || []
+        if node.name == :add && node.receiver.is_a?(Prism::CallNode) && node.receiver.name == :errors
+          [args[1], *message_options(args.last)].compact
+        elsif node.name.match?(VALIDATION_MACRO)
+          message_options(args.last)
+        else
+          []
+        end
+      end
+
+      # The message options in a call's keywords, at any depth: they go next to
+      # the attributes (`validates_length_of :name, message: "..."`) or inside
+      # one validation's own options (`length: { too_long: "..." }`).
+      def message_options(node)
+        return [] unless node.is_a?(Prism::KeywordHashNode) || node.is_a?(Prism::HashNode)
+
+        node.elements.grep(Prism::AssocNode).flat_map do |assoc|
+          next message_options(assoc.value) if assoc.value.is_a?(Prism::HashNode)
+
+          assoc.key.is_a?(Prism::SymbolNode) && MESSAGE_OPTIONS.include?(assoc.key.unescaped) ? [assoc.value] : []
+        end
+      end
+
+      # Whether a node is a string with words of its own. `"#{a}: #{b}"` has
+      # none: what it shows comes from somewhere else.
+      def text_literal?(node)
+        case node
+        when Prism::StringNode
+          node.unescaped.scrub("").gsub(KeyDeriver::INTERPOLATION_REGEX, "").match?(/[[:alpha:]]/)
+        when Prism::InterpolatedStringNode
+          node.parts.any? { |part| text_literal?(part) }
+        else
+          false
+        end
+      end
+
+      def bare_message!(node)
+        @bare_validation_messages << BareMessage.new(file: @file, line: node.location.start_line)
+      end
 
       def e18n_t?(node)
         node.name == :t && e18n_receiver?(node.receiver)
