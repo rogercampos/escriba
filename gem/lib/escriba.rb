@@ -8,10 +8,14 @@ require_relative "escriba/key_deriver"
 require_relative "escriba/translation_validator"
 require_relative "escriba/source_extractor"
 require_relative "escriba/yml_dumper"
+require_relative "escriba/catalog"
+require_relative "escriba/stats"
 require_relative "escriba/check"
 require_relative "escriba/backend"
 require_relative "escriba/e18n"
 require_relative "escriba/railtie" if defined?(Rails::Railtie)
+
+require "pathname"
 
 module Escriba
   class << self
@@ -31,6 +35,28 @@ module Escriba
     # locale, whose copy is the source code itself.
     def translated_locales
       config.available_locales.map(&:to_sym) - [config.dev_locale.to_sym]
+    end
+
+    # What config.source_paths and the YAML files are relative to: the app.
+    def root
+      Pathname.new((defined?(::Rails.root) && ::Rails.root) || Dir.pwd)
+    end
+
+    # Where the escriba.<locale>.yml files live.
+    def catalog_dir
+      root.join("config/locales")
+    end
+
+    # A SourceExtractor over config.source_paths: every string the app's source
+    # declares. It reads the source once, so ask for a new one after a change.
+    def source_extractor
+      SourceExtractor.new(paths: config.absolute_source_paths(root))
+    end
+
+    # The app's strings against its YAML files. Pass an extractor to reuse what
+    # it has already read.
+    def catalog(extractor = source_extractor)
+      Catalog.new(dir: catalog_dir, strings: extractor.strings)
     end
 
     # The CLDR plural forms `locale` uses, as strings (["one", "few", "many",

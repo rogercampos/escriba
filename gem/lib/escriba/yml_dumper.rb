@@ -109,7 +109,7 @@ module Escriba
     end
 
     def value_lines(entry, existing_value, locale_forms, indent)
-      value = blank_value?(existing_value) ? skeleton(entry) : existing_value
+      value = nothing_to_keep?(existing_value) ? skeleton(entry) : existing_value
       value = ordered_forms(with_locale_forms(value, locale_forms)) if value.is_a?(Hash)
 
       # Serializing each entry through Psych keeps quoting/escaping correct;
@@ -131,7 +131,9 @@ module Escriba
       locale_forms.to_h { |form| [form, ""] }.merge(forms.transform_keys(&:to_s))
     end
 
-    def blank_value?(value)
+    # Looser than Catalog.translated? on purpose: a half-filled plural or an
+    # unquoted `123` isn't a translation, but it is somebody's work.
+    def nothing_to_keep?(value)
       if value.is_a?(Hash)
         value.values.all? { |v| v.to_s.strip.empty? }
       else

@@ -209,6 +209,25 @@ class TestCheck < Minitest::Test
     assert check.ok?, check.problems.inspect
   end
 
+  def test_reports_untranslated_entries_when_translations_must_be_complete
+    plural_key = Escriba::KeyDeriver.for_plural(one: "1 file", other: "%{count} files")
+    source(%(E18n.t("Save")\nE18n.t(one: "1 file", other: "%{count} files", count: n)))
+    dump
+    translate(plural_key, { "one" => "", "other" => "%{count} archivos" })
+    assert check.ok?, check.problems.inspect
+
+    Escriba.config.require_complete_translations = true
+    assert_equal [
+      %(config/locales/escriba.es.yml: "Save" (#{key("Save")}): not translated),
+      %(config/locales/escriba.es.yml: "one: 1 file · other: %{count} files" (#{plural_key}): ) +
+        "not translated, or not in every plural form",
+    ].sort, check.problems.sort
+
+    translate(key("Save"), "Guardar")
+    translate(plural_key, { "one" => "1 archivo", "other" => "%{count} archivos" })
+    assert check.ok?, check.problems.inspect
+  end
+
   def test_reports_a_file_whose_entries_are_not_a_map_under_its_locale
     source(%(E18n.t("Save")))
 

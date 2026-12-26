@@ -115,7 +115,8 @@ Say you're building a feature with new copy in views:
    This rewrites `config/locales/escriba.<locale>.yml`, one file per locale in
    `available_locales` except the dev locale (other locale files are left
    alone). The catalog comes from **static extraction**: the source tree
-   (`app/`, `lib/`, including `.erb` views and `.rake` tasks) is parsed with Prism for `E18n.t`
+   (`app/` and `lib/` unless you set `config.source_paths`, including `.erb`
+   views and `.rake` tasks) is parsed with Prism for `E18n.t`
    calls, so brand-new strings appear even though they have never executed.
    New entries are blank, annotated with the source copy as a comment:
 
@@ -182,7 +183,10 @@ Fails, listing every problem, when:
   its `other` form or without a form its locale uses (see Plural below).
 
 Blank entries are not problems: untranslated strings show the source copy.
-`bin/rails escriba:stats` reports how much of each locale is translated.
+`bin/rails escriba:stats` reports how much of each locale is translated. If your
+app must ship fully translated, set `config.require_complete_translations = true`
+and the check fails on them too. A plural counts as translated when every form
+its locale uses is filled in.
 
 Lint checks are deliberately limited to what the strings themselves can tell.
 They do not flag a value identical to its source (a cognate, brand or acronym —
@@ -251,7 +255,21 @@ form of the call. Before hashing:
 Escriba.configure do |config|
   config.dev_locale = :en                 # the locale of the copy in the code
   config.available_locales = %i[en es]    # defaults to I18n.available_locales
+  config.source_paths = %w[app lib]       # where the copy is: directories or files, relative to Rails.root
+  config.require_complete_translations = false  # true: escriba:check fails on untranslated entries
 end
+```
+
+`dev_locale` is not taken from `I18n.default_locale`: the language the source is
+written in and the one your visitors get by default are separate decisions.
+
+For checks of your own, use what the rake tasks use:
+
+```ruby
+Escriba.source_extractor.strings   # every string in the source
+Escriba.catalog.untranslated(:es)  # those without a complete Spanish translation
+Escriba.catalog.coverage           # { es: [translated, total], ... }
+Escriba.catalog_dir                # config/locales
 ```
 
 ## Rake tasks
@@ -304,7 +322,7 @@ escriba/
 ```
 
 - `gem/lib/escriba/` — the gem's core (key derivation, I18n backend, extractor,
-  dumper, check).
+  dumper, catalog, check, stats).
 - `gem/lib/tasks/` — the rake tasks.
 - `gem/lib/generators/escriba/install/` — the install generator.
 - `gem/test/` — Minitest unit tests.

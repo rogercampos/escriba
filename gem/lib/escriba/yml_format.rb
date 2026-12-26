@@ -6,9 +6,9 @@ module Escriba
   # The single definition of the on-disk YAML catalog format
   # (config/locales/escriba.<locale>.yml with entries under "<locale>:
   # escriba:"). Three parties must agree on it — the dumper writes it (and
-  # reads back the values it keeps), the check reads it, and the I18n backend
+  # reads back the values it keeps), Check and Catalog read it, and the I18n backend
   # looks entries up through the same namespace — so they all reference these
-  # instead of their own copies.
+  # instead of their own copies. So is what counts as a filled-in value.
   module YmlFormat
     NAMESPACE = "escriba"
     FILE_GLOB = "#{NAMESPACE}.*.yml"
@@ -22,6 +22,13 @@ module Escriba
 
     def locale_of(file)
       File.basename(file)[FILE_RE, :locale]
+    end
+
+    # Whether a value (or one form of a plural) is a filled-in translation. The
+    # files are edited by hand, so blanks and scalars YAML types as something
+    # else (an unquoted `123` or `yes`) are not.
+    def text?(value)
+      value.is_a?(String) && !value.strip.empty?
     end
 
     # The {key => value} entries of a dump file. These files are hand-edited

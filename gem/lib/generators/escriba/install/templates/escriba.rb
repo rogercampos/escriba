@@ -9,4 +9,11 @@ Escriba.configure do |config|
   # The locales the app supports, the dev locale included: escriba:dump_yml
   # writes one file for each of the others. Defaults to I18n.available_locales.
   # config.available_locales = %i[en es]
+
+  # Where the source copy is: directories or files, relative to Rails.root.
+  # config.source_paths = %w[app lib]
+
+  # Make escriba:check fail on untranslated entries, which otherwise show the
+  # source copy.
+  # config.require_complete_translations = true
 end

@@ -28,6 +28,7 @@ module Escriba
 
     GLOB = "**/*.{rb,erb,rake}"
 
+    # paths: directories, searched for GLOB, or single files.
     def initialize(paths:)
       @paths = Array(paths)
       @strings = nil
@@ -53,6 +54,11 @@ module Escriba
       @occurrences
     end
 
+    # Groups of strings that are the same source text under different meanings.
+    def strings_sharing_copy
+      strings.group_by(&:source_copy).values.select { |group| group.size > 1 }
+    end
+
     # Files that couldn't be processed: Ruby with a syntax error, or an .erb
     # that doesn't compile to valid Ruby or can't be compiled at all (invalid
     # UTF-8 makes compilation raise). They are skipped — one bad file must not
@@ -74,7 +80,7 @@ module Escriba
     end
 
     def files
-      @paths.flat_map { |path| Dir[File.join(path, GLOB)].sort }
+      @paths.flat_map { |path| File.file?(path) ? [path.to_s] : Dir[File.join(path, GLOB)].sort }.uniq
     end
 
     def extract_file(file, sink)

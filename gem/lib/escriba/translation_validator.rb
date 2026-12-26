@@ -1,5 +1,7 @@
 # frozen_string_literal: true
 
+require_relative "yml_format"
+
 module Escriba
   # Validates a translation's value against the source string it translates
   # (its interpolations and plural forms). Pure and side-effect-free;
@@ -38,7 +40,7 @@ module Escriba
       return [issue(:missing, "No translation yet.")] if blank_value?
 
       list = []
-      list << issue(:missing_plural_other, %(Missing the required "other" plural form.)) if @plural && !present?(forms["other"])
+      list << issue(:missing_plural_other, %(Missing the required "other" plural form.)) if @plural && !YmlFormat.text?(forms["other"])
       list.concat(locale_form_issues)
       list.concat(interpolation_issues)
       list
@@ -56,9 +58,9 @@ module Escriba
 
     def blank_value?
       if @plural
-        forms.values.none? { |v| present?(v) }
+        forms.values.none? { |v| YmlFormat.text?(v) }
       else
-        !present?(@value)
+        !YmlFormat.text?(@value)
       end
     end
 
@@ -69,7 +71,7 @@ module Escriba
     def locale_form_issues
       return [] unless @plural
 
-      missing = @plural_forms - ["other"] - forms.select { |_, v| present?(v) }.keys
+      missing = @plural_forms - ["other"] - forms.select { |_, v| YmlFormat.text?(v) }.keys
       return [] if missing.empty?
 
       [issue(:missing_plural_form,
@@ -105,10 +107,6 @@ module Escriba
       else
         Escriba::KeyDeriver.interpolation_names(@source_copy.to_s)
       end
-    end
-
-    def present?(value)
-      value.is_a?(String) ? !value.strip.empty? : !value.nil?
     end
 
     def format_vars(names)

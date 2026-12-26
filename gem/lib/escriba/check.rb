@@ -25,7 +25,8 @@ module Escriba
   #   doesn't have or a missing one, a plural without its "other" form, or
   #   without a form its locale uses: Polish needs one, few, many and other).
   #
-  # Untranslated (blank) entries are not problems: they show the source copy.
+  # Untranslated (blank) entries are not problems, since they show the source
+  # copy, unless config.require_complete_translations is set.
   class Check
     PLURAL_FORMS = KeyDeriver::PLURAL_FORM_KEYS.map(&:to_s).freeze
 
@@ -125,7 +126,7 @@ module Escriba
           entry = by_key[key.to_s]
           next unless entry
 
-          message = value_problem(entry, value, plural_forms)
+          message = value_problem(entry, value, plural_forms) || incomplete_problem(entry, value, plural_forms)
           "#{rel(path)}: #{Escriba.source_text(entry).inspect} (#{entry.key}): #{message}" if message
         end
       end
@@ -142,6 +143,13 @@ module Escriba
         source_interpolations: entry.interpolation_names, plural: entry.plural, plural_forms: plural_forms
       ).select { |issue| TranslationValidator::ERROR_CODES.include?(issue.code) }
       errors.map(&:message).join(" ") unless errors.empty?
+    end
+
+    def incomplete_problem(entry, value, plural_forms)
+      return unless Escriba.config.require_complete_translations
+      return if Catalog.translated?(entry, value, plural_forms: plural_forms)
+
+      entry.plural ? "not translated, or not in every plural form" : "not translated"
     end
 
     def shape_problem(entry, value)

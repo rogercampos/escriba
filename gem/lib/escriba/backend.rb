@@ -69,9 +69,9 @@ module Escriba
     def file_value(value)
       case value
       when String
-        value.strip.empty? ? nil : value
+        value if YmlFormat.text?(value)
       when Hash
-        forms = value.select { |_, v| v.is_a?(String) && !v.strip.empty? }
+        forms = value.select { |_, form| YmlFormat.text?(form) }
         forms.key?(:other) ? forms : nil
       end
     end
