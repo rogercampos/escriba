@@ -32,7 +32,7 @@ Gem::Specification.new do |spec|
 
   # Runtime dependencies
   spec.add_dependency "i18n", ">= 1.15"
-  spec.add_dependency "prism", ">= 1.9" # static extraction of E18n.t calls
+  spec.add_dependency "prism", ">= 2.1" # static extraction of E18n.t calls
   spec.add_dependency "railties", ">= 8.1"
 
   # For more information and examples about making a new gem, check out our
