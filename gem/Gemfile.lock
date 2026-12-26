@@ -114,7 +114,6 @@ GEM
     securerandom (0.4.1)
     simplecov (1.4.0)
       prism (>= 1.5, < 3)
-    simplecov_json_formatter (0.1.4)
     thor (1.5.0)
     tsort (0.2.0)
     tzinfo (2.0.6)
@@ -131,7 +130,6 @@ DEPENDENCIES
   minitest
   rake
   simplecov
-  simplecov_json_formatter
 
 BUNDLED WITH
   4.0.23

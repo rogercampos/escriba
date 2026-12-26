@@ -9,4 +9,3 @@ gem "rake"
 
 gem "minitest"
 gem "simplecov", require: false
-gem "simplecov_json_formatter", require: false
