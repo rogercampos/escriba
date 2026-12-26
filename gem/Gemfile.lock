@@ -3,7 +3,7 @@ PATH
   specs:
     escriba (0.2.0)
       i18n (>= 1.15)
-      prism (>= 1.9)
+      prism (>= 2.1)
       railties (>= 8.1)
 
 GEM
