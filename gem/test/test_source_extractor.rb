@@ -265,10 +265,18 @@ class TestSourceExtractor < Minitest::Test
       E18n.t
       E18n.t(one: "1 post", count: n)
       E18n.t("Post", "Posts")
+      E18n.t(one: "1 post", other: "%{count} posts")
+      E18n.t("Post", other: "%{count} posts", count: n)
       E18n.t("Kept")
     RUBY
 
     assert_equal ["Kept"], strings.map(&:source_copy)
-    assert_equal [1, 2, 3], dynamic.map(&:line)
+    assert_equal [1, 2, 3, 4, 5], dynamic.map(&:line)
+  end
+
+  def test_a_plural_may_take_its_count_from_a_splat
+    strings, = extract(%(E18n.t(one: "1 post", other: "%{count} posts", **options)))
+
+    assert_equal [{ "one" => "1 post", "other" => "%{count} posts" }], strings.map(&:source_copy)
   end
 end

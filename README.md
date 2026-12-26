@@ -160,7 +160,7 @@ bin/rails escriba:check
 Fails, listing every problem, when:
 
 - an `E18n.t` call can't be extracted (its copy or `meaning:` isn't a string
-  literal), or a source file can't be parsed: those strings never reach the
+  literal, or it is a call `E18n.t` rejects, like a plural without `count:`), or a source file can't be parsed: those strings never reach the
   files, so they can't be translated;
 - two call sites share a key but name their interpolations differently. Keys
   ordinalize the names, so `E18n.t("Edit %{name}")` and `E18n.t("Edit %{title}")`

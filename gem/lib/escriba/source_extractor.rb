@@ -12,7 +12,8 @@ module Escriba
   # (and meaning) are plain string literals is fully resolvable statically.
   # Calls with dynamic arguments can't be: they are collected in #dynamic_calls
   # so callers can report them. They still render the copy they are given, but
-  # never in another locale.
+  # never in another locale. So are the calls E18n.t itself rejects, such as a
+  # plural without `count:`.
   class SourceExtractor
     ExtractedString = Struct.new(:key, :source_copy, :meaning, :plural, :interpolation_names, :file, :line,
       keyword_init: true)
@@ -145,7 +146,7 @@ module Escriba
         forms = kwargs.slice(*KeyDeriver::PLURAL_FORM_KEYS)
 
         entry = if forms.any?
-                  plural_entry(forms, meaning)
+                  plural_entry(forms, meaning) if positional.empty? && count_given?(args.last)
                 elsif positional.size == 1 && (copy = literal_string(positional.first))
                   singular_entry(copy, meaning)
                 end
@@ -190,6 +191,15 @@ module Escriba
           kwargs[name] = value
         end
         kwargs
+      end
+
+      # Whether the call passes `count:`, without which a plural raises at
+      # runtime. A `**splat` may carry it, so it gets the benefit of the doubt.
+      def count_given?(node)
+        node.elements.any? do |element|
+          element.is_a?(Prism::AssocSplatNode) ||
+            (element.key.is_a?(Prism::SymbolNode) && element.key.unescaped == "count")
+        end
       end
 
       def singular_entry(copy, meaning)

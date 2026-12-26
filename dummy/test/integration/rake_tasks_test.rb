@@ -97,8 +97,7 @@ class RakeTasksTest < ActiveSupport::TestCase
       assert_includes out, "Dynamic calls — cannot be analyzed (1)\n#{rule}\n  #{root}/app/helpers/labels_helper.rb:3\n"
 
       problems = assert_check_fails
-      assert_includes problems, "  - Dynamic E18n.t call (pass string literals as copy and meaning, or it can't be " \
-                                "translated): app/helpers/labels_helper.rb:3\n"
+      assert_match(%r{^  - Dynamic E18n\.t call \(.+\): app/helpers/labels_helper\.rb:3$}, problems)
     end
   end
 

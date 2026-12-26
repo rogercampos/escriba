@@ -26,20 +26,13 @@ module Escriba
       return super unless keys.size == 3 && keys[1] == NAMESPACE
 
       if locale.to_sym == Escriba.config.dev_locale.to_sym
-        source_value(Thread.current[:escriba_source])
+        Thread.current[:escriba_source]
       else
         file_value(super)
       end
     end
 
     private
-
-    def source_value(source)
-      return nil unless source
-
-      value = source[:value]
-      value.is_a?(Hash) ? value.transform_keys(&:to_sym) : value
-    end
 
     # The files are edited by hand, so only well-formed values are served:
     # blank skeleton entries, blank plural forms and YAML-typed scalars (an

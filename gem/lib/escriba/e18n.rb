@@ -28,15 +28,7 @@ module Escriba
       copy = args.first
       raise Escriba::ArgumentError, "Source copy must be a String" unless copy.is_a?(String)
 
-      hash_key = KeyDeriver.for_singular(copy, meaning: meaning)
-      source = {
-        value: copy,
-        meaning: meaning,
-        plural: false,
-        interpolation_names: KeyDeriver.interpolation_names(copy),
-      }
-
-      dispatch(hash_key, source, opts)
+      dispatch(KeyDeriver.for_singular(copy, meaning: meaning), copy, opts)
     end
 
     def translate_plural(args, opts, meaning, plural_keys_present)
@@ -47,17 +39,11 @@ module Escriba
       forms = plural_keys_present.to_h { |k| [k, opts.delete(k)] }
       raise Escriba::ArgumentError, "Plural form values must be Strings" unless forms.values.all?(String)
 
-      hash_key = KeyDeriver.for_plural(meaning: meaning, **forms)
-      source = {
-        value: forms.transform_keys(&:to_s),
-        meaning: meaning,
-        plural: true,
-        interpolation_names: forms.values.flat_map { |v| KeyDeriver.interpolation_names(v) }.uniq,
-      }
-
-      dispatch(hash_key, source, opts)
+      dispatch(KeyDeriver.for_plural(meaning: meaning, **forms), forms, opts)
     end
 
+    # source: the copy written at the call site, a String or a Hash of plural
+    # forms, which the backend serves when there is no translation.
     def dispatch(hash_key, source, opts)
       Thread.current[:escriba_source] = source
       I18n.t(:"#{Backend::NAMESPACE}.#{hash_key}", **opts)

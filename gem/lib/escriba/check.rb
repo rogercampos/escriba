@@ -9,8 +9,8 @@ module Escriba
   # CI: the files are the only source of translations, so they are verified
   # before they ship rather than when they are served.
   #
-  # - E18n.t calls that static extraction can't read (dynamic copy or meaning)
-  #   and source files it can't parse: their strings are missing from the
+  # - E18n.t calls that static extraction can't read (dynamic copy or meaning,
+  #   or arguments E18n.t rejects) and source files it can't parse: their strings are missing from the
   #   catalog, so they can never be translated.
   # - Call sites sharing a key but naming their interpolations differently:
   #   keys ordinalize the names, so "Edit %{name}" and "Edit %{title}" are one
@@ -54,7 +54,8 @@ module Escriba
 
     def source_problems
       dynamic = @extractor.dynamic_calls.map do |call|
-        "Dynamic E18n.t call (pass string literals as copy and meaning, or it can't be translated): " \
+        "Dynamic E18n.t call (pass string literals as copy and meaning, and a plural's `other:` and `count:` " \
+          "without a positional copy, or it can't be translated): " \
           "#{rel(call.file)}:#{call.line}"
       end
       failed = @extractor.failed_files.map { |failure| "Could not parse #{rel(failure.file)}: #{failure.message}" }

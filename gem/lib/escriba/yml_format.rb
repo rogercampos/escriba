@@ -5,9 +5,10 @@ require "yaml"
 module Escriba
   # The single definition of the on-disk YAML catalog format
   # (config/locales/escriba.<locale>.yml with entries under "<locale>:
-  # escriba:"). Three parties must agree on it — the dumper writes it, the
-  # importer re-parses it, and the I18n backend looks entries up through the
-  # same namespace — so they all reference these instead of their own copies.
+  # escriba:"). Three parties must agree on it — the dumper writes it (and
+  # reads back the values it keeps), the check reads it, and the I18n backend
+  # looks entries up through the same namespace — so they all reference these
+  # instead of their own copies.
   module YmlFormat
     NAMESPACE = "escriba"
     FILE_GLOB = "#{NAMESPACE}.*.yml"
