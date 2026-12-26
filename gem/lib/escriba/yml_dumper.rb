@@ -25,7 +25,8 @@ module Escriba
     HEADER
 
     # extracted: the SourceExtractor::ExtractedString entries; they are the
-    # catalog.
+    # catalog, so they must come from an extraction without failed files: the
+    # strings of a file that wasn't read would count as gone.
     def initialize(dir:, extracted:)
       @dir = Pathname.new(dir)
       @extracted = extracted

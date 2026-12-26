@@ -78,7 +78,7 @@ class RakeTasksTest < ActiveSupport::TestCase
     end
   end
 
-  test "calls escriba cannot extract are warned about by escriba:dump_yml, listed by escriba:stats and fail escriba:check" do
+  test "dynamic calls are warned about by escriba:dump_yml, listed by escriba:stats and fail escriba:check" do
     in_app_copy do |root|
       root.join("app/helpers/labels_helper.rb").write(<<~RUBY)
         module LabelsHelper
@@ -87,21 +87,40 @@ class RakeTasksTest < ActiveSupport::TestCase
           end
         end
       RUBY
-      root.join("app/views/demo/broken.html.erb").write(%(<% if x %><%= E18n.t("Lost") %>\n))
 
       _, err = run_task("escriba:dump_yml")
       assert_includes err, "escriba: skipped dynamic E18n.t call at #{root}/app/helpers/labels_helper.rb:3 " \
                            "(copy not statically derivable)\n"
-      assert_includes err, "escriba: could not extract from #{root}/app/views/demo/broken.html.erb: line "
 
       out, = run_task("escriba:stats")
       rule = "-" * 72
       assert_includes out, "Dynamic calls — cannot be analyzed (1)\n#{rule}\n  #{root}/app/helpers/labels_helper.rb:3\n"
-      assert_includes out, "Files that could not be parsed (1)\n#{rule}\n  #{root}/app/views/demo/broken.html.erb: line "
 
       problems = assert_check_fails
       assert_includes problems, "  - Dynamic E18n.t call (pass string literals as copy and meaning, or it can't be " \
                                 "translated): app/helpers/labels_helper.rb:3\n"
+    end
+  end
+
+  test "a source file that does not parse stops escriba:dump_yml, is listed by escriba:stats and fails escriba:check" do
+    in_app_copy do |root|
+      root.join("app/views/demo/archive.html.erb").write(%(<p><%= E18n.t("Archive") %></p>\n))
+      root.join("app/views/demo/broken.html.erb").write(%(<% if x %><%= E18n.t("Lost") %>\n))
+      files = -> { root.glob("config/locales/*.yml").to_h { |file| [file.basename.to_s, file.read] } }
+      before = files.call
+
+      error = assert_raises(SystemExit) { run_task("escriba:dump_yml") }
+
+      assert_equal 1, error.status
+      assert_match(/\Aescriba:dump_yml wrote nothing: /, error.message)
+      assert_includes error.message, "  - #{root}/app/views/demo/broken.html.erb: line "
+      assert_equal before, files.call
+
+      out, = run_task("escriba:stats")
+      rule = "-" * 72
+      assert_includes out, "Files that could not be parsed (1)\n#{rule}\n  #{root}/app/views/demo/broken.html.erb: line "
+
+      problems = assert_check_fails
       assert_includes problems, "  - Could not parse app/views/demo/broken.html.erb: line "
     end
   end
@@ -123,8 +142,6 @@ class RakeTasksTest < ActiveSupport::TestCase
   end
 
   test "escriba:dump_yml loses no translation of a source file that does not parse for now" do
-    skip "Bug: a file that can't be parsed counts as having no strings, so the dump drops their translations"
-
     in_app_copy do |root|
       view = root.join("app/views/demo/show.html.erb")
       source = view.read
@@ -132,11 +149,7 @@ class RakeTasksTest < ActiveSupport::TestCase
       translations = YAML.safe_load(spanish.read)
 
       view.write("#{source}<% if x %>\n")
-      begin
-        run_task("escriba:dump_yml")
-      rescue SystemExit
-        # Refusing to dump keeps them too
-      end
+      assert_raises(SystemExit) { run_task("escriba:dump_yml") }
       view.write(source)
       run_task("escriba:dump_yml")
 

@@ -129,7 +129,10 @@ Say you're building a feature with new copy in views:
    ```
 
    Every existing entry keeps its value, and entries for strings no longer in
-   the source are dropped. Run it as often as you like.
+   the source are dropped. Run it as often as you like. If a source file can't
+   be parsed (a half-edited view, say), the dump lists it and writes nothing:
+   it can't tell which strings that file still uses, and would drop their
+   translations.
 
 3. **Fill in the blanks** in each locale file — by hand, or hand the file to an
    LLM (the source-copy comments give it everything it needs).
@@ -253,7 +256,7 @@ end
 
 | Task | What it does |
 |---|---|
-| `escriba:dump_yml` | Writes `config/locales/escriba.<locale>.yml` from the source, keeping existing values. |
+| `escriba:dump_yml` | Writes `config/locales/escriba.<locale>.yml` from the source, keeping existing values. Fails without writing anything if a source file can't be parsed. |
 | `escriba:check` | Fails on anything that would make the files wrong; for CI. |
 | `escriba:stats` | Counts of strings, call sites, meanings, plurals, and how much of each locale is translated. `TOP=n` sizes the ranked lists. |
 

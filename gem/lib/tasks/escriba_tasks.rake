@@ -13,9 +13,17 @@ def escriba_report_dynamic_calls(extractor)
   extractor.dynamic_calls.each do |call|
     warn "escriba: skipped dynamic E18n.t call at #{call.file}:#{call.line} (copy not statically derivable)"
   end
-  extractor.failed_files.each do |failure|
-    warn "escriba: could not extract from #{failure.file}: #{failure.message}"
-  end
+end
+
+# The strings of a file that can't be parsed are unknown, not gone: dumping
+# without them would drop their translations from every locale.
+def escriba_abort_on_failed_files(extractor)
+  failed = extractor.failed_files
+  return if failed.empty?
+
+  abort(["escriba:dump_yml wrote nothing: these files can't be parsed, and the translations of their strings " \
+         "would be lost. Fix them and run it again:",
+         *failed.map { |failure| "  - #{failure.file}: #{failure.message}" }, ""].join("\n"))
 end
 
 # { locale => [translated, total] } for every translated locale, read from its
@@ -45,9 +53,12 @@ end
 
 namespace :escriba do
   desc "Write config/locales/escriba.<locale>.yml for every translated locale: an entry for each " \
-       "E18n.t string in the source, keeping the values already there"
+       "E18n.t string in the source, keeping the values already there. Writes nothing if a source file " \
+       "can't be parsed"
   task dump_yml: :environment do
     extractor = escriba_extractor
+    escriba_abort_on_failed_files(extractor)
+
     files = Escriba::YmlDumper.new(dir: escriba_dir, extracted: extractor.strings).dump!
 
     files.each { |file| puts file }
