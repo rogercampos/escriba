@@ -164,7 +164,56 @@ class TestE18n < Minitest::Test
     assert_equal "Rescatar", E18n.t("Save", meaning: "to rescue")
   end
 
-  # ---------------- Untranslated: the fallback chain lands on the source ----------------
+  # ---------------- Untranslated: the source copy, whatever the fallbacks ----------------
+
+  # A backend of its own, since the backend caches each locale's plural rule.
+  def with_i18n(available:, default:, fallbacks:)
+    before = [I18n.backend, I18n.available_locales, I18n.default_locale, I18n.fallbacks]
+    I18n.backend = Escriba::Backend.new
+    I18n.available_locales = available
+    I18n.default_locale = default
+    I18n.fallbacks = I18n::Locale::Fallbacks.new(*fallbacks)
+    yield
+  ensure
+    I18n.backend, I18n.available_locales = before
+    I18n.default_locale, I18n.fallbacks = before.last(2)
+  end
+
+  def test_the_fallback_chain_does_not_need_the_dev_locale
+    with_i18n(available: %i[es ca en], default: :es, fallbacks: [:es]) do
+      I18n.with_locale(:ca) do
+        assert_equal "Hello Ana", E18n.t("Hello %{name}", name: "Ana")
+        assert_equal ["1 item", "7 items"], [1, 7].map { |n| E18n.t(one: "1 item", other: "%{count} items", count: n) }
+      end
+    end
+  end
+
+  def test_the_dev_locale_does_not_need_to_be_available
+    with_i18n(available: %i[es ca], default: :es, fallbacks: [:es]) do
+      I18n.locale = :ca
+      assert_equal "Save", E18n.t("Save")
+      assert_equal ["1 item", "7 items"], [1, 7].map { |n| E18n.t(one: "1 item", other: "%{count} items", count: n) }
+    end
+  end
+
+  def test_the_locales_in_the_fallback_chain_come_before_the_source_copy
+    with_i18n(available: %i[en pt pt-BR], default: :en, fallbacks: []) do
+      store_yml(:pt, Escriba::KeyDeriver.for_singular("Save"), "Guardar")
+      store_yml(:"pt-BR", Escriba::KeyDeriver.for_singular("Save"), "")
+
+      I18n.with_locale(:"pt-BR") do
+        assert_equal "Guardar", E18n.t("Save")
+        assert_equal "Delete", E18n.t("Delete")
+      end
+    end
+  end
+
+  def test_i18n_options_do_not_hide_the_source_copy
+    I18n.locale = :es
+    assert_equal "Save", E18n.t("Save", fallback: false)
+    assert_equal "Save", E18n.t("Save", default: "Other")
+    assert_equal "Save", E18n.t("Save", raise: true)
+  end
 
   def test_a_string_without_an_entry_falls_back_to_the_source_copy
     I18n.locale = :es

@@ -82,9 +82,11 @@ There are two kinds of locale:
 2. **Every other locale** — read from `config/locales/escriba.<locale>.yml`.
    Rails loads those files like any other locale file, so translations are in
    memory from boot and a lookup is a hash access. An entry that is blank (not
-   translated yet) falls through Rails' I18n fallback chain, which lands on the
-   `dev_locale`: an untranslated string on a Spanish page shows its English
-   copy.
+   translated yet) goes through your I18n fallback chain, if you have one
+   (`pt-BR` to `pt`, say), and then shows the copy written in the code: an
+   untranslated string on a Spanish page shows its English copy. Escriba does
+   that last step itself, so it doesn't depend on `config.i18n.fallbacks` or on
+   `I18n.default_locale`.
 
 The files are the only source of translations: what is committed is what is
 served, in development, in tests and in production alike. There is no

@@ -14,7 +14,6 @@ require "escriba"
 
 I18n.available_locales = %i[en es]
 I18n.default_locale = :en
-I18n.fallbacks = I18n::Locale::Fallbacks.new(es: %i[es en], en: [:en])
 I18n.backend = Escriba::Backend.new
 
 require "minitest/autorun"

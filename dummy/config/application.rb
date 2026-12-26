@@ -16,9 +16,9 @@ module Dummy
     config.autoload_lib(ignore: %w[assets tasks])
 
     # English is the copy in the source code; Spanish, Italian and French come
-    # from config/locales/escriba.<locale>.yml, falling back to English.
+    # from config/locales/escriba.<locale>.yml, and what they lack shows
+    # the English copy. No fallbacks are set, on purpose: the gem must not need them.
     config.i18n.available_locales = %i[en es it fr]
     config.i18n.default_locale = :en
-    config.i18n.fallbacks = true
   end
 end
