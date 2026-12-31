@@ -70,6 +70,10 @@ class TestE18n < Minitest::Test
     assert_equal "5 items", E18n.t(one: "1 item", other: "%{count} items", count: 5)
   end
 
+  def test_a_source_with_only_an_other_form_shows_it_for_every_count
+    assert_equal ["0 sheep", "1 sheep", "2 sheep"], [0, 1, 2].map { |n| E18n.t(other: "%{count} sheep", count: n) }
+  end
+
   def test_dev_locale_ignores_a_value_stored_for_it
     store_yml(:en, Escriba::KeyDeriver.for_singular("Save"), "Save (edited)")
 
@@ -193,6 +197,7 @@ class TestE18n < Minitest::Test
       I18n.locale = :ca
       assert_equal "Save", E18n.t("Save")
       assert_equal ["1 item", "7 items"], [1, 7].map { |n| E18n.t(one: "1 item", other: "%{count} items", count: n) }
+      assert_equal ["1 sheep", "7 sheep"], [1, 7].map { |n| E18n.t(other: "%{count} sheep", count: n) }
     end
   end
 
@@ -245,12 +250,13 @@ class TestE18n < Minitest::Test
     assert_equal "Enabled", E18n.t("Enabled")
   end
 
-  def test_blank_plural_forms_are_skipped
+  def test_a_blank_plural_form_shows_the_other_form_in_a_locale_without_a_plural_rule
     store_yml(:es, Escriba::KeyDeriver.for_plural(one: "1 file", other: "%{count} files"),
       { one: "", other: "%{count} fitxers" })
 
     I18n.locale = :es
-    assert_equal "2 fitxers", E18n.t(one: "1 file", other: "%{count} files", count: 2)
+    assert_equal ["0 fitxers", "1 fitxers", "2 fitxers"],
+      [0, 1, 2].map { |n| E18n.t(one: "1 file", other: "%{count} files", count: n) }
   end
 
   # Without an `other` form the entry can't answer most counts, so the whole

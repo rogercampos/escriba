@@ -39,9 +39,9 @@ module Escriba
       return super unless keys.size == 3 && keys[1] == NAMESPACE
 
       if locale.to_sym == Escriba.config.dev_locale.to_sym
-        Thread.current[:escriba_source]
+        with_one_form(Thread.current[:escriba_source])
       else
-        file_value(super)
+        with_one_form(file_value(super))
       end
     end
 
@@ -63,9 +63,9 @@ module Escriba
     # The files are edited by hand, so only well-formed values are served:
     # blank skeleton entries, blank plural forms and YAML-typed scalars (an
     # unquoted `123` or `yes`) count as missing. A plural without a usable
-    # `other` form counts as missing as a whole: I18n falls back to `other`
-    # for any category the entry lacks, and raises when `other` is missing
-    # too. `escriba:check` reports the malformed ones.
+    # `other` form counts as missing as a whole, since `other` is what a count
+    # shows when its own form is missing. `escriba:check` reports the malformed
+    # ones.
     def file_value(value)
       case value
       when String
@@ -74,6 +74,14 @@ module Escriba
         forms = value.select { |_, form| YmlFormat.text?(form) }
         forms.key?(:other) ? forms : nil
       end
+    end
+
+    # A plural that lacks `one` gets its `other` form there. I18n falls back to
+    # `other` by itself only in a locale with a plural rule (rails-i18n's, for
+    # instance); without one it asks for `one` when the count is 1, and raises
+    # if it isn't there.
+    def with_one_form(value)
+      value.is_a?(Hash) ? { one: value[:other], **value } : value
     end
   end
 end
