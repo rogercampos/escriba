@@ -20,6 +20,12 @@ module Escriba
     # text in every form its locale uses, "other" included. When the locale
     # declares no forms (Escriba.plural_forms is nil), those are the source's.
     #
+    # A "zero" form written in the source is needed in every locale, even one
+    # whose rule never picks it: I18n shows an entry's "zero" for a count of 0
+    # before asking the rule. Left blank, Spanish would say "0 archivos" where
+    # the source says "No files yet". Other source forms the locale doesn't use
+    # are never shown, so they may stay blank.
+    #
     # The backend is more lenient with a half-filled plural: it serves "other"
     # for the forms still blank. That is the best it can show, not a finished
     # translation.
@@ -29,6 +35,7 @@ module Escriba
 
       forms = value.transform_keys(&:to_s)
       needed = (plural_forms || entry.source_copy.keys).map(&:to_s) | ["other"]
+      needed |= ["zero"] if YmlFormat.text?(entry.source_copy["zero"])
       needed.all? { |form| YmlFormat.text?(forms[form]) }
     end
 
