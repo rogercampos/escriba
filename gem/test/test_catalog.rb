@@ -42,6 +42,20 @@ class TestCatalog < Minitest::Test
     assert translated?(copy, { "one" => "", "other" => "%{count}ページ" }, plural_forms: %w[other])
   end
 
+  # I18n shows "zero" for a count of 0 in every locale that has it, whether or
+  # not the locale's own rule uses that form.
+  def test_a_plural_with_a_zero_form_in_the_source_needs_it_in_every_locale
+    copy = { "zero" => "No files yet", "one" => "%{count} file", "other" => "%{count} files" }
+    value = { "zero" => "", "one" => "%{count} archivo", "other" => "%{count} archivos" }
+
+    refute translated?(copy, value, plural_forms: %w[one other])
+    refute translated?(copy, value.except("zero"), plural_forms: %w[one other])
+    assert translated?(copy, value.merge("zero" => "Aún no hay archivos"), plural_forms: %w[one other])
+    # Without a text in the source there is nothing to translate.
+    assert translated?(copy.except("zero"), value, plural_forms: %w[one other])
+    assert translated?(copy.merge("zero" => ""), value, plural_forms: %w[one other])
+  end
+
   def test_untranslated_and_coverage_read_each_locale_file
     save, delete = string("Save"), string("Delete")
     File.write(File.join(@dir, "escriba.es.yml"), YAML.dump("es" => { "escriba" => { "Save" => "Guardar" } }))

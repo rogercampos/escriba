@@ -192,7 +192,8 @@ Blank entries are not problems: untranslated strings show the source copy.
 `bin/rails escriba:stats` reports how much of each locale is translated. If your
 app must ship fully translated, set `config.require_complete_translations = true`
 and the check fails on them too. A plural counts as translated when every form
-its locale uses is filled in.
+its locale uses is filled in, and `zero` as well if the source writes it: I18n
+shows that form for a count of 0 in every language.
 
 Using one text under different meanings is not a problem either, since that is
 what `meaning:` is for. If your app would rather have one translation per text,
