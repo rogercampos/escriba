@@ -15,8 +15,9 @@ module Escriba
     # show the source copy.
     attr_accessor :require_complete_translations
 
-    # Whether escriba:check fails on validation messages written as bare
-    # strings. On by default: they can't be translated.
+    # Whether escriba:check fails on validation messages that don't reach every
+    # locale: bare strings, and options of `validates` that call E18n.t outside
+    # a lambda, once, when the class loads. On by default.
     attr_accessor :check_validation_messages
 
     # Whether escriba:check fails when one source text is used under more than
