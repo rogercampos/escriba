@@ -20,6 +20,8 @@ module Escriba
     DynamicCall = Struct.new(:file, :line, keyword_init: true)
     # A validation message written as a bare string instead of through E18n.t.
     BareMessage = Struct.new(:file, :line, keyword_init: true)
+    # A validation message whose E18n.t call runs when the class loads.
+    LoadTimeMessage = Struct.new(:file, :line, keyword_init: true)
     FailedFile = Struct.new(:file, :message, keyword_init: true)
     # One per resolved static call site. #strings dedupes by key (a copy used in
     # ten places yields a single ExtractedString), so occurrences are tracked
@@ -36,6 +38,7 @@ module Escriba
       @strings = nil
       @dynamic_calls = []
       @bare_validation_messages = []
+      @load_time_validation_messages = []
       @failed_files = []
       @occurrences = []
     end
@@ -56,6 +59,15 @@ module Escriba
     def bare_validation_messages
       extract
       @bare_validation_messages
+    end
+
+    # Validation messages whose E18n.t call runs once, when the class loads, so
+    # every locale shows them in the one that was current then:
+    # `validates :name, presence: { message: E18n.t("is needed") }`. In a lambda
+    # the call runs on each validation.
+    def load_time_validation_messages
+      extract
+      @load_time_validation_messages
     end
 
     # Every resolved static call site, in source order. Unlike #strings this is
@@ -98,7 +110,8 @@ module Escriba
       result = Prism.parse(ruby_source(file))
       return syntax_error!(file, result.errors.first) unless result.success?
 
-      result.value.accept(Visitor.new(file, sink, @dynamic_calls, @occurrences, @bare_validation_messages))
+      result.value.accept(Visitor.new(file, sink, @dynamic_calls, @occurrences, @bare_validation_messages,
+        @load_time_validation_messages))
     rescue StandardError => e
       @failed_files << FailedFile.new(file: file, message: e.message)
     end
@@ -131,18 +144,19 @@ module Escriba
       # The validation options that hold a message.
       MESSAGE_OPTIONS = %w[message too_short too_long wrong_length].freeze
 
-      def initialize(file, sink, dynamic_calls, occurrences, bare_validation_messages)
+      def initialize(file, sink, dynamic_calls, occurrences, bare_validation_messages, load_time_validation_messages)
         @file = file
         @sink = sink
         @dynamic_calls = dynamic_calls
         @occurrences = occurrences
         @bare_validation_messages = bare_validation_messages
+        @load_time_validation_messages = load_time_validation_messages
         super()
       end
 
       def visit_call_node(node)
         record(node) if e18n_t?(node)
-        validation_messages(node).each { |message| bare_message!(message) if text_literal?(message) }
+        validation_messages(node).each { |message| check_message(message, macro: validation_macro?(node)) }
         super # arguments may nest further E18n.t calls
       end
 
@@ -153,11 +167,15 @@ module Escriba
         args = node.arguments&.arguments || []
         if node.name == :add && node.receiver.is_a?(Prism::CallNode) && node.receiver.name == :errors
           [args[1], *message_options(args.last)].compact
-        elsif node.name.match?(VALIDATION_MACRO)
+        elsif validation_macro?(node)
           message_options(args.last)
         else
           []
         end
+      end
+
+      def validation_macro?(node)
+        node.name.match?(VALIDATION_MACRO)
       end
 
       # The message options in a call's keywords, at any depth: they go next to
@@ -173,6 +191,28 @@ module Escriba
         end
       end
 
+      # macro: whether the message is an option of `validates`, whose arguments
+      # are evaluated when the class loads. Those of `errors.add` are evaluated
+      # on each call, so there a plain E18n.t is right.
+      def check_message(message, macro:)
+        if text_literal?(message)
+          @bare_validation_messages << BareMessage.new(file: @file, line: message.location.start_line)
+        elsif macro && calls_e18n_t?(message)
+          @load_time_validation_messages << LoadTimeMessage.new(file: @file, line: message.location.start_line)
+        end
+      end
+
+      # Whether evaluating a node calls E18n.t. What is inside a lambda or a
+      # block (`proc { ... }`) runs later.
+      def calls_e18n_t?(node)
+        case node
+        when Prism::LambdaNode, Prism::BlockNode then false
+        else
+          (node.is_a?(Prism::CallNode) && e18n_t?(node)) ||
+            node.compact_child_nodes.any? { |child| calls_e18n_t?(child) }
+        end
+      end
+
       # Whether a node is a string with words of its own. `"#{a}: #{b}"` has
       # none: what it shows comes from somewhere else.
       def text_literal?(node)
@@ -184,10 +224,6 @@ module Escriba
         else
           false
         end
-      end
-
-      def bare_message!(node)
-        @bare_validation_messages << BareMessage.new(file: @file, line: node.location.start_line)
       end
 
       def e18n_t?(node)

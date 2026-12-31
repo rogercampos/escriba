@@ -280,11 +280,11 @@ class TestSourceExtractor < Minitest::Test
     assert_equal [{ "one" => "1 post", "other" => "%{count} posts" }], strings.map(&:source_copy)
   end
 
-  def bare_message_lines(code)
+  def message_lines(code, kind)
     Dir.mktmpdir do |dir|
       File.write(File.join(dir, "post.rb"), code)
       extractor = Escriba::SourceExtractor.new(paths: [dir])
-      lines = extractor.bare_validation_messages.map(&:line)
+      lines = extractor.public_send(kind).map(&:line)
       assert_empty extractor.failed_files
       return lines
     end
@@ -301,7 +301,7 @@ class TestSourceExtractor < Minitest::Test
       errors.add(:title, :taken, message: "is taken")
     RUBY
 
-    assert_equal (1..7).to_a, bare_message_lines(code)
+    assert_equal (1..7).to_a, message_lines(code, :bare_validation_messages)
   end
 
   # The last line shows the scan ran: only it is a bare validation message.
@@ -317,6 +317,35 @@ class TestSourceExtractor < Minitest::Test
       errors.add(:base, "Bare")
     RUBY
 
-    assert_equal [8], bare_message_lines(code)
+    assert_equal [8], message_lines(code, :bare_validation_messages)
+  end
+
+  def test_finds_validation_messages_translated_when_the_class_loads
+    code = <<~'RUBY'
+      validates :title, presence: { message: E18n.t("is needed") }
+      validates :title, length: { maximum: 9, too_long: E18n.t("is over %{count}") }
+      validates_format_of :slug, with: /a/, message: ::E18n.t("is odd")
+      validates :title, presence: { message: E18n.t("is needed").upcase }
+      validates :title, presence: { message: "#{E18n.t("is needed")}." }
+      validates :title, presence: { message: strict? ? E18n.t("is needed") : :blank }
+    RUBY
+
+    assert_equal (1..6).to_a, message_lines(code, :load_time_validation_messages)
+  end
+
+  # The last line shows the scan ran: only it is translated when the class loads.
+  def test_validation_messages_translated_on_each_validation_are_left_alone
+    code = <<~'RUBY'
+      validates :title, presence: { message: ->(*) { E18n.t("is needed") } }
+      validates :title, presence: { message: proc { E18n.t("is needed") } }
+      validates :title, presence: { message: :blank }, if: -> { E18n.t("Post") }
+      validates(:title, presence: { message: "is needed" })
+      validates_each(:title) { |record, name, _| record.errors.add(name, message: E18n.t("is odd")) }
+      errors.add(:title, E18n.t("is taken"))
+      errors.add(:title, :taken, message: E18n.t("is taken"))
+      validates :title, presence: { message: E18n.t("is needed") }
+    RUBY
+
+    assert_equal [8], message_lines(code, :load_time_validation_messages)
   end
 end

@@ -17,8 +17,10 @@ module Escriba
   #   entry, and any translation of it raises a missing-interpolation error at
   #   one of the two call sites. English never shows it.
   # - Validation messages written as bare strings: they never go through E18n.t,
-  #   so every locale shows them as written
-  #   (config.check_validation_messages, on by default).
+  #   so every locale shows them as written. And options of `validates` that
+  #   call E18n.t outside a lambda: the call runs once, when the class loads, so
+  #   every locale shows them in the one that was current then
+  #   (config.check_validation_messages, on by default, covers both).
   # - One source text under several meanings, if the app wants a single one
   #   (config.single_meaning_per_copy, off by default).
   # - Files out of step with the source, which `escriba:dump_yml` fixes: a
@@ -66,16 +68,22 @@ module Escriba
       end
       failed = @extractor.failed_files.map { |failure| "Could not parse #{rel(failure.file)}: #{failure.message}" }
 
-      dynamic + failed + interpolation_name_problems + bare_message_problems + meaning_problems
+      dynamic + failed + interpolation_name_problems + validation_message_problems + meaning_problems
     end
 
-    def bare_message_problems
+    def validation_message_problems
       return [] unless Escriba.config.check_validation_messages
 
-      @extractor.bare_validation_messages.map do |message|
+      bare = @extractor.bare_validation_messages.map do |message|
         "Validation message not wrapped in E18n.t, so it can't be translated (as an option of `validates`, wrap " \
           "it in a lambda too: `message: ->(*) { E18n.t(\"...\") }`): #{rel(message.file)}:#{message.line}"
       end
+      load_time = @extractor.load_time_validation_messages.map do |message|
+        "Validation message translated only once, when the class loads, so every locale shows the same text (wrap " \
+          "it in a lambda: `message: ->(*) { E18n.t(\"...\") }`): #{rel(message.file)}:#{message.line}"
+      end
+
+      bare + load_time
     end
 
     def meaning_problems

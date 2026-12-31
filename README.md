@@ -173,9 +173,13 @@ Fails, listing every problem, when:
 - a validation message is a bare string: `errors.add(:name, "is taken")`,
   `validates :name, presence: { message: "is needed" }`. It never goes through
   `E18n.t`, so every locale shows it as written. Wrap it, in a lambda when it is
-  an option of `validates` (`message: ->(*) { E18n.t("is needed") }`), so that
-  it is translated per request and not once, when the class loads. Turn the rule
+  an option of `validates` (see the next point). Turn this rule and the next one
   off with `config.check_validation_messages = false`;
+- a message in the options of `validates` calls `E18n.t` outside a lambda:
+  `validates :name, presence: { message: E18n.t("is needed") }`. The call runs
+  once, when the class loads, so every locale shows the text of the one that was
+  current then. In a lambda, `message: ->(*) { E18n.t("is needed") }`, it is
+  translated per request. In `errors.add` a plain `E18n.t` is fine;
 - a file is out of step with the source (`escriba:dump_yml` fixes it): missing,
   a new string without an entry, an entry for a string gone from the source, a
   file for a locale that isn't translated, invalid YAML, a top-level key that
@@ -267,7 +271,7 @@ Escriba.configure do |config|
   config.available_locales = %i[en es]    # defaults to I18n.available_locales
   config.source_paths = %w[app lib]       # where the copy is: directories or files, relative to Rails.root
   config.require_complete_translations = false  # true: escriba:check fails on untranslated entries
-  config.check_validation_messages = true       # escriba:check fails on validation messages outside E18n.t
+  config.check_validation_messages = true       # escriba:check fails on validation messages that do not reach every locale
   config.single_meaning_per_copy = false        # true: escriba:check fails on one text under several meanings
 end
 ```

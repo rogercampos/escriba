@@ -17,8 +17,9 @@ Escriba.configure do |config|
   # source copy.
   # config.require_complete_translations = true
 
-  # Let validation messages be bare strings, which can't be translated.
-  # escriba:check fails on them by default.
+  # Let validation messages be bare strings, which can't be translated, or call
+  # E18n.t outside a lambda in `validates`, which translates them only once,
+  # when the class loads. escriba:check fails on both by default.
   # config.check_validation_messages = false
 
   # Make escriba:check fail when one source text has more than one meaning.

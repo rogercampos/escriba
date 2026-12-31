@@ -88,6 +88,17 @@ class TestCheck < Minitest::Test
     assert check.ok?, check.problems.inspect
   end
 
+  def test_reports_validation_messages_translated_when_the_class_loads
+    source(%(class Post\n  validates :title, presence: { message: E18n.t("is needed") }\nend))
+    dump
+
+    assert_equal 1, check.problems.size
+    assert_match(/\AValidation message translated only once.+lambda.+: app\/page\.rb:2\z/, check.problems.first)
+
+    Escriba.config.check_validation_messages = false
+    assert check.ok?, check.problems.inspect
+  end
+
   def test_reports_a_copy_under_several_meanings_when_only_one_is_wanted
     source(%(E18n.t("Save", meaning: "to store")\nE18n.t("Save")\nE18n.t("Save")\nE18n.t("Edit", meaning: "verb")))
     dump
