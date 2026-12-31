@@ -91,7 +91,13 @@ module Escriba
     end
 
     def files
-      @paths.flat_map { |path| File.file?(path) ? [path.to_s] : Dir[File.join(path, GLOB)].sort }.uniq
+      @paths.flat_map { |path| File.file?(path) ? [path.to_s] : files_in(path) }.uniq
+    end
+
+    # The directory goes in `base:`, not in the pattern: its name may have glob
+    # characters ("shop [v2]"), and as a pattern it would match nothing.
+    def files_in(dir)
+      Dir.glob(GLOB, base: dir).sort.map { |file| File.join(dir, file) }
     end
 
     def extract_file(file, sink)

@@ -69,8 +69,10 @@ module Escriba
       @catalog ||= @extracted.sort_by { |entry| [Escriba.source_text(entry), entry.meaning.to_s, entry.key] }
     end
 
+    # The directory goes in `base:`, not in the pattern: its name may have glob
+    # characters ("shop [v2]"), and files that aren't found are overwritten.
     def dump_files
-      Dir[@dir.join(YmlFormat::FILE_GLOB).to_s].sort
+      Dir.glob(YmlFormat::FILE_GLOB, base: @dir).sort.map { |file| @dir.join(file).to_s }
     end
 
     def read_existing
