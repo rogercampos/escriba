@@ -70,6 +70,24 @@ class TestYmlDumper < Minitest::Test
     end
   end
 
+  # Read as a pattern, the directory would match none of its files, and the
+  # dump would write over them as if they didn't exist.
+  def test_keeps_the_values_in_a_directory_whose_name_has_glob_characters
+    save = singular("Save")
+
+    Dir.mktmpdir do |parent|
+      dir = File.join(parent, "shop [v2] {a,b}")
+      Dir.mkdir(dir)
+      write_yml(dir, :es, { save.key => "Guardar" })
+      write_yml(dir, :fr, { save.key => "Enregistrer" })
+
+      dump(dir, save)
+
+      assert_equal({ save.key => "Guardar" }, entries(dir, :es))
+      assert_equal %w[escriba.es.yml escriba.it.yml], Dir.children(dir).sort
+    end
+  end
+
   # YAML reads a bare `no:` as false, so the locale has to be quoted for the
   # file to be found again under its own name.
   def test_keeps_the_values_of_a_locale_whose_code_yaml_reads_as_a_boolean

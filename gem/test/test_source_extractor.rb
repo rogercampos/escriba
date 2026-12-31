@@ -219,6 +219,20 @@ class TestSourceExtractor < Minitest::Test
     assert_match(/posts\.rake\z/, strings.first.file)
   end
 
+  # Read as a pattern, the directory would match nothing: no strings and no
+  # failed files, as if the source had no copy at all.
+  def test_extracts_from_a_directory_whose_name_has_glob_characters
+    Dir.mktmpdir do |dir|
+      path = File.join(dir, "shop [v2] {a,b}")
+      FileUtils.mkdir_p(File.join(path, "models"))
+      File.write(File.join(path, "models", "post.rb"), %(E18n.t("Save")))
+      extractor = Escriba::SourceExtractor.new(paths: [path])
+
+      assert_equal [["Save", File.join(path, "models", "post.rb")]],
+        extractor.strings.map { |s| [s.source_copy, s.file] }
+    end
+  end
+
   def test_a_file_with_invalid_syntax_is_reported_as_failed
     Dir.mktmpdir do |dir|
       File.write(File.join(dir, "broken.rb"), 'def label = E18n.t("Lost",')
