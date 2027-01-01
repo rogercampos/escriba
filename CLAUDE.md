@@ -13,6 +13,7 @@
 - One gem test file: `cd gem && bundle exec ruby -Itest test/test_check.rb`.
 - The dummy app in a browser: `cd dummy && bin/rails server` (port 3001 unless `PORT` says otherwise).
 - Coverage: `bin/coverage` runs both suites, merged into one report (`gem/test/simplecov_setup.rb`), and leaves it in `coverage/.resultset.json` (and `gem/coverage/`).
+- Known vulnerabilities in the locked gems (not a `bin/ci` step): `cd gem && bundle exec bundler-audit check --update` for the gem's lockfile, `bundle exec bundler-audit check ../dummy` for the dummy app's. `--update` downloads the advisory database, so it needs the network.
 - A second checkout for an isolated run: `bin/setup-worktree DIR --id ID [--provision]`, run from the main checkout. It resets an existing worktree at DIR to `origin/main`, discarding what was there.
 
 ## Changing it
