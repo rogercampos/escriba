@@ -9,3 +9,7 @@ gem "rake"
 
 gem "minitest"
 gem "simplecov", require: false
+
+# Audits the lockfiles for known vulnerabilities:
+#   bundle exec bundler-audit check --update [DIR]
+gem "bundler-audit", require: false
